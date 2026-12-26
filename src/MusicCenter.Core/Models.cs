@@ -140,6 +140,9 @@ public sealed class Settings
     public double CrossfadeSeconds { get; set; }
     /// <summary>"all" (continue to next album/playlist) or "selected" (stop at end of current list).</summary>
     public string PlaybackRange { get; set; } = "selected";
+    public bool DlnaEnabled { get; set; }
+    public string DlnaName { get; set; } = "";
+    public int DlnaPort { get; set; } = 8290;
     /// <summary>MMLib11.dll of the user's Music Center for PC; "" = look for an installation on this computer.</summary>
     public string ToneLibrary { get; set; } = "";
     /// <summary>ISO 639-1, "" = UI language.</summary>

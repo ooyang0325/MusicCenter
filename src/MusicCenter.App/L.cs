@@ -140,6 +140,12 @@ public static class L
         ["playbackrange"] = ["歌曲播放範圍", "Song Playback Range", "曲の再生範囲"],
         ["rangeall"] = ["全部範圍（自動續播下一個清單）", "All Range (continue with next list)", "すべての範囲（次のリストを続けて再生）"],
         ["rangeselected"] = ["所選範圍（僅播放目前清單）", "Selected Range (current list only)", "選択した範囲（現在のリストのみ再生）"],
+        ["sharelib"] = ["分享音樂庫", "Share My Library", "ライブラリーの共有"],
+        ["dlnaenable"] = ["啟用 DLNA 媒體伺服器（分享音樂給區網內的音響與播放器）", "Enable DLNA Media Server (share music to devices on LAN)", "DLNA メディアサーバーを有効にする（LAN内の機器へ音楽を共有）"],
+        ["dlnaname"] = ["伺服器名稱", "Server Name", "サーバー名"],
+        ["dlnaport"] = ["連接埠", "Port", "ポート"],
+        ["dlnarunning"] = ["執行中：{0}", "Running: {0}", "稼働中：{0}"],
+        ["dlnastopped"] = ["未啟用", "Stopped", "停止中"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

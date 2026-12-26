@@ -14,7 +14,7 @@ namespace MusicCenter.App;
 
 public partial class MainWindow : Window
 {
-    internal readonly Library Lib; internal readonly Player Player; internal readonly SongColumnsModel SongCols = new();
+    internal readonly Library Lib; internal readonly Player Player; internal readonly SongColumnsModel SongCols = new(); internal readonly DlnaServer Dlna;
     readonly ObservableCollection<NavItem> _nav = []; readonly Stack<Page> _back = [];
     Page _page = new("songs"); ObservableCollection<TrackRow> _rows = []; ObservableCollection<object> _listItems = []; string? _sort; bool _desc; NavItem? _navSel; string? _headArtist;
     readonly List<Device> _devices = []; readonly List<string> _manual = []; readonly Dictionary<string, List<Track>> _deviceTracks = [];
@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     public MainWindow() : this(new Library(new AppPaths()), new DeviceOutput()) { } // designer
     public MainWindow(Library lib, IAudioOutput output)
     {
-        Lib = lib; CoverImage.Resolve = lib.Covers.PathOf; InitializeComponent();
+        Lib = lib; CoverImage.Resolve = lib.Covers.PathOf; Dlna = new DlnaServer(lib); InitializeComponent();
         Player = new Player(output, a => Dispatcher.UIThread.Post(a));
         Width = Math.Max(MinWidth, lib.Settings.WindowWidth); Height = Math.Max(MinHeight, lib.Settings.WindowHeight);
         _watch = new FolderWatch(() => Dispatcher.UIThread.Post(RescanWatched));
@@ -74,8 +74,14 @@ public partial class MainWindow : Window
         _save.Tick += (_, _) => TrySave(); _save.Start(); _devTimer.Tick += (_, _) => PollDevices(); _devTimer.Start();
         BuildNav(); var last = lib.Settings.LastView; Go(new Page(new[] { "new", "songs", "albums", "artists", "frequent", "recent" }.Contains(last) ? last : "songs"));
         RestoreQueue();
-        Opened += (_, _) => { PollDevices(); _watch.Set(Lib.Settings.WatchedFolders); RescanWatched(); if (Lib.LoadWarning is { } w) Status(L.F("damaged", w)); _ = Auto(); };
-        Closing += (_, _) => { _cts?.Cancel(); _auto?.Cancel(); SaveState(); try { Lib.Save(); } catch (Exception) { } _tick.Stop(); _watch.Dispose(); Player.Dispose(); };
+        Opened += (_, _) => { PollDevices(); _watch.Set(Lib.Settings.WatchedFolders); RescanWatched(); ApplyDlna(); if (Lib.LoadWarning is { } w) Status(L.F("damaged", w)); _ = Auto(); };
+        Closing += (_, _) => { _cts?.Cancel(); _auto?.Cancel(); SaveState(); try { Lib.Save(); } catch (Exception) { } _tick.Stop(); _watch.Dispose(); Dlna.Dispose(); Player.Dispose(); };
+    }
+    internal void ApplyDlna()
+    {
+        var s = Lib.Settings;
+        if (s.DlnaEnabled) Dlna.Start(s.DlnaName, s.DlnaPort);
+        else Dlna.Stop();
     }
 
     internal void ApplyDisplaySettings()

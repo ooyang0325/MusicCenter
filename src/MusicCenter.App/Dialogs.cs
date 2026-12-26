@@ -305,8 +305,27 @@ public static partial class Dialogs
         colsPanel.Children.Add(colGrid);
         colsPanel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { Btn(L.T("resetwidths"), () => { owner.SongCols.ResetWidths(); owner.SongCols.Save(s); owner.Lib.MarkDirty(); }) } });
 
+        var dlnaPanel = new StackPanel { Spacing = 14 };
+        var dlnaStatus = new SelectableTextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap }; dlnaStatus.Classes.Add("sec");
+        void UpdDlna() => dlnaStatus.Text = owner.Dlna.Running ? L.F("dlnarunning", owner.Dlna.DescriptionUrl) : L.T("dlnastopped");
+        var dlnaOn = new CheckBox { Content = L.T("dlnaenable"), IsChecked = s.DlnaEnabled };
+        var dlnaName = new TextBox { Text = s.DlnaName, PlaceholderText = $"Music Center ({Environment.MachineName})" };
+        var dlnaPort = new TextBox { Text = s.DlnaPort.ToString(), Width = 100, HorizontalAlignment = HorizontalAlignment.Left };
+        void RestartDlna()
+        {
+            s.DlnaEnabled = dlnaOn.IsChecked == true;
+            s.DlnaName = dlnaName.Text?.Trim() ?? "";
+            if (int.TryParse(dlnaPort.Text, out var pt) && pt is >= 1024 and <= 65535) s.DlnaPort = pt;
+            owner.Lib.MarkDirty(); owner.ApplyDlna(); UpdDlna();
+        }
+        dlnaOn.IsCheckedChanged += (_, _) => RestartDlna();
+        dlnaName.LostFocus += (_, _) => { if (s.DlnaEnabled) RestartDlna(); else { s.DlnaName = dlnaName.Text?.Trim() ?? ""; owner.Lib.MarkDirty(); } };
+        dlnaPort.LostFocus += (_, _) => { if (int.TryParse(dlnaPort.Text, out var pt) && pt is >= 1024 and <= 65535 && pt != s.DlnaPort) { s.DlnaPort = pt; owner.Lib.MarkDirty(); if (s.DlnaEnabled) RestartDlna(); } };
+        UpdDlna();
+        dlnaPanel.Children.AddRange([dlnaOn, Row("dlnaname", dlnaName), Row("dlnaport", dlnaPort), dlnaStatus]);
+
         static TabItem Tab(string k, Control c) => new() { Header = L.T(k), FontSize = 16, Content = new Border { Padding = new Thickness(0, 14, 0, 0), MinHeight = 430, Child = c } };
-        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
+        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("sharelib", dlnaPanel), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
         w = Win(L.T("settings"), 680, new StackPanel { Children = { tabs, Bar(Btn(L.T("close"), () => w.Close(), true)) } }); await w.ShowDialog(owner); _ = owner.Auto();
     }
 

@@ -60,7 +60,7 @@ public static partial class Dialogs
         }
         Control MakeSuggestBox(string key, string val, bool mixed, IReadOnlyList<string> items)
         {
-            var b = new AutoCompleteBox { Text = mixed ? "" : val, Watermark = mixed ? L.T("mixed") : "", ItemsSource = items, FilterMode = AutoCompleteFilterMode.Contains, MinimumPrefixLength = 0, IsEnabled = ok };
+            var b = new AutoCompleteBox { Text = mixed ? "" : val, PlaceholderText = mixed ? L.T("mixed") : "", ItemsSource = items, FilterMode = AutoCompleteFilterMode.Contains, MinimumPrefixLength = 0, IsEnabled = ok };
             orig[key] = b.Text!; getters[key] = () => b.Text ?? ""; Avalonia.Automation.AutomationProperties.SetName(b, L.T(key)); return b;
         }
         void Field(string key, Func<Track, string> get, bool showHr = false, IReadOnlyList<string>? suggest = null)

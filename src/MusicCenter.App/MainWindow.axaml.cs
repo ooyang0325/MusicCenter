@@ -70,7 +70,7 @@ public partial class MainWindow : Window
         var searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) }; searchTimer.Tick += (_, _) => { searchTimer.Stop(); ApplySearch(); };
         Search.TextChanged += (_, _) => { searchTimer.Stop(); searchTimer.Start(); };
         Search.KeyDown += (_, e) => { if (e.Key == Key.Escape) { Search.Text = ""; Tracks.Focus(); } };
-        AddHandler(DragDrop.DropEvent, (_, e) => { var l = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList(); if (l is { Count: > 0 }) Import(l); });
+        AddHandler(DragDrop.DropEvent, (_, e) => { var l = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList(); if (l is { Count: > 0 }) _ = Import(l); });
         AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None);
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         StatusCancel.Click += (_, _) => (_cts ?? _auto)?.Cancel();

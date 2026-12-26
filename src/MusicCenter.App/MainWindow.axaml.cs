@@ -39,7 +39,8 @@ public partial class MainWindow : Window
         BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (_tiles.Count > 0) PlayTracks(AllShown(), 0); };
         BShuffleAll.Click += (_, _) => { var l = AllShown(); if (l.Count == 0) return; if (!Player.Shuffle) SetShuffle(true); PlayTracks(l, Random.Shared.Next(l.Count)); };
         BMore.Click += (_, _) => { if (_page.Kind == "device") { _manual.Remove(_page.Arg); PollDevices(); Go(new("songs")); } else if (_page.Kind == "album") Lookup(_rows.Select(r => r.T).ToList()); };
-        BView.Click += (_, _) => { Lib.Settings.AlbumListView = !Lib.Settings.AlbumListView; Lib.MarkDirty(); Show(_page, true); };
+        BViewGrid.Click += (_, _) => { if (Lib.Settings.AlbumListView) { Lib.Settings.AlbumListView = false; Lib.MarkDirty(); Show(_page, true); } };
+        BViewList.Click += (_, _) => { if (!Lib.Settings.AlbumListView) { Lib.Settings.AlbumListView = true; Lib.MarkDirty(); Show(_page, true); } };
         AlbumList.DoubleTapped += (_, e) => { if ((e.Source as Control)?.DataContext is AlbumRow r) Go(new("album", r.A.Key)); };
         AlbumList.KeyDown += (_, e) => { if (e.Key == Key.Enter && AlbumList.SelectedItem is AlbumRow r) { Go(new("album", r.A.Key)); e.Handled = true; } };
         BEmptyImport.Click += (_, _) => ImportFolder();
@@ -120,7 +121,7 @@ public partial class MainWindow : Window
     internal void Show(Page p, bool scrollTop)
     {
         var selected = scrollTop ? null : Selected().Select(t => t.Id).ToHashSet(); _page = p; SyncNav();
-        IReadOnlyList<Track> tracks = []; _tiles = []; string title = "", sub = "", info = ""; string? cover = null; var tiles = false; var albumList = false; var showCover = false; BMore.IsVisible = false; BView.IsVisible = false;
+        IReadOnlyList<Track> tracks = []; _tiles = []; string title = "", sub = "", info = ""; string? cover = null; var tiles = false; var albumList = false; var showCover = false; BMore.IsVisible = false; ViewToggle.IsVisible = false;
         switch (p.Kind)
         {
             case "songs": tracks = Lib.Tracks.OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.T("songs"); break;
@@ -129,7 +130,7 @@ public partial class MainWindow : Window
             case "recent": tracks = Lib.Tracks.Where(t => t.LastPlayed != null).OrderByDescending(t => t.LastPlayed).Take(100).ToList(); title = L.T("recent"); break;
             case "search": var w = p.Arg.Split(' ', StringSplitOptions.RemoveEmptyEntries); tracks = Lib.Tracks.Where(t => Library.Matches(t, w)).OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.F("results", p.Arg); break;
             case "albums": title = L.T("albums"); info = L.F("nalbums", Lib.Albums.Count);
-                BView.IsVisible = true; BView.Content = Lib.Settings.AlbumListView ? L.T("viewgrid") : L.T("viewlist");
+                ViewToggle.IsVisible = true; BViewGrid.Classes.Set("on", !Lib.Settings.AlbumListView); BViewList.Classes.Set("on", Lib.Settings.AlbumListView);
                 if (Lib.Settings.AlbumListView) { albumList = true; }
                 else { tiles = true; _tiles = Lib.Albums.Select(a => new Tile { Title = Or(a.Title, "unknownalbum"), Sub = AlbumArtist(a), Cover = a.Cover, Target = new("album", a.Key) }).ToList(); }
                 break;

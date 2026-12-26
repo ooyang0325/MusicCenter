@@ -67,7 +67,10 @@
             <TextBlock Name="HeadInfo" Classes="sec" FontSize="13" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Name="BView" IsVisible="False" />
+            <StackPanel Name="ViewToggle" Orientation="Horizontal" Spacing="2" IsVisible="False">
+              <Button Name="BViewGrid" Classes="icon" ToolTip.Tip="{a:T viewgrid}" AutomationProperties.Name="{a:T viewgrid}"><PathIcon Data="{StaticResource IGrid}" /></Button>
+              <Button Name="BViewList" Classes="icon" ToolTip.Tip="{a:T viewlist}" AutomationProperties.Name="{a:T viewlist}"><PathIcon Data="{StaticResource IListView}" /></Button>
+            </StackPanel>
             <Button Name="BMore" Content="{a:T remove}" IsVisible="False" />
             <Button Name="BPlayAll" Classes="accent" Content="{a:T play}" /><Button Name="BShuffleAll" Content="{a:T shuffle}" />
           </StackPanel>

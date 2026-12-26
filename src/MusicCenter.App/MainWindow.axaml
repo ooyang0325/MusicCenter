@@ -95,7 +95,7 @@
             </ScrollViewer>
           </Border>
           <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple" ScrollViewer.HorizontalScrollBarVisibility="Auto">
-            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel VerticalAlignment="Top" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
             <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow">
               <StackPanel Orientation="Horizontal" Margin="12,0,16,0" Background="Transparent">
                 <Panel Width="40"><TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" IsVisible="{Binding !IsCurrent}" /><PathIcon Data="{StaticResource IPlay}" Foreground="{DynamicResource Accent}" Width="12" Height="12" HorizontalAlignment="Left" IsVisible="{Binding IsCurrent}" /></Panel>
@@ -137,7 +137,7 @@
           </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
         <ListBox Name="AlbumList" Classes="tracks" IsVisible="False" SelectionMode="Single">
-          <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel VerticalAlignment="Top" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.DataTemplates>
             <DataTemplate x:DataType="a:AlbumRow">
               <Grid ColumnDefinitions="36,5*,3*,160" Margin="8,0,16,0" Background="Transparent">

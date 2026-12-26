@@ -180,7 +180,7 @@ public partial class MainWindow
         else Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
         if (File.Exists(path)) throw new IOException(path);
     }
-    void Reveal(string path)
+    internal void Reveal(string path)
     {
         try
         {

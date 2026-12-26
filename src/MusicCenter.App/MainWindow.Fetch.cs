@@ -52,7 +52,7 @@ public partial class MainWindow
     }
 
     /// <summary>One song: its candidates. Several: candidate albums with a track for each file.</summary>
-    async void Lookup(IReadOnlyList<Track> l)
+    internal async void Lookup(IReadOnlyList<Track> l)
     {
         if (l.Count == 0) return; if (l.Count > MusicIdServices.MaxAlbumTracks) { Status(L.T("midTooManyTracks")); return; }
         using var svc = Service(); IReadOnlyList<RecognizedAlbum> found = []; var lang = MusicIdServices.Language(Lib.Settings);

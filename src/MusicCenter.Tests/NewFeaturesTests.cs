@@ -254,4 +254,24 @@ public class NewFeaturesTests
         Assert.Equal(new byte[] { 0x12, 0x56, 0x9A, 0xDE }, ch0);
         Assert.Equal(new byte[] { 0x34, 0x78, 0xBC, 0xF0 }, ch1);
     }
+
+    [Fact]
+    public void FlacVerifyChecksStreamInfoMd5AndExtraTagsRoundTrip()
+    {
+        var flac = Temp.F("hr.flac");
+        var res = FlacVerify.Verify(flac);
+        Assert.True(res.IsFlac);
+        Assert.Null(res.Error);
+        if (res.HasMd5) Assert.True(res.Matched);
+
+        using var d = new Temp();
+        var copy = d.Fx("hr.flac", "copy.flac");
+        Tags.Write(copy, new TagEdit { TitleSort = "Sort Title", Conductor = "Maestro", Publisher = "Sony", Isrc = "JPU901600001", Comment = "Verified" });
+        var ex = Tags.ReadExtra(copy);
+        Assert.Equal("Sort Title", ex.TitleSort);
+        Assert.Equal("Maestro", ex.Conductor);
+        Assert.Equal("Sony", ex.Publisher);
+        Assert.Equal("JPU901600001", ex.Isrc);
+        Assert.Equal("Verified", ex.Comment);
+    }
 }

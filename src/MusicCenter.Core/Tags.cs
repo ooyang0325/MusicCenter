@@ -29,12 +29,23 @@ public sealed class CoverCache(string dir, Func<byte[], byte[]?>? shrink = null)
 
 public sealed record TagEdit
 {
-    public string? Title { get; init; } public string? Artist { get; init; } public string? AlbumArtist { get; init; }
-    public string? Album { get; init; } public string? Genre { get; init; } public string? Composer { get; init; }
+    public string? Title { get; init; } public string? TitleSort { get; init; }
+    public string? Artist { get; init; } public string? ArtistSort { get; init; }
+    public string? AlbumArtist { get; init; } public string? AlbumArtistSort { get; init; }
+    public string? Album { get; init; } public string? AlbumSort { get; init; }
+    public string? Genre { get; init; } public string? Composer { get; init; }
+    public string? Conductor { get; init; } public string? Publisher { get; init; }
+    public string? Copyright { get; init; } public string? Isrc { get; init; }
+    public string? Comment { get; init; }
     public int? Year { get; init; } public int? TrackNo { get; init; } public int? TrackCount { get; init; }
     public int? DiscNo { get; init; } public int? DiscCount { get; init; }
     public byte[]? Cover { get; init; }
 }
+
+public sealed record ExtraTags(
+    string TitleSort, string ArtistSort, string AlbumSort, string AlbumArtistSort,
+    string Conductor, string Publisher, string Copyright, string Isrc, string Comment,
+    byte[]? CoverBytes);
 
 public static class Tags
 {
@@ -189,6 +200,22 @@ public static class Tags
         if (rate > 0 && ch > 0 && data > 0) { t.Duration = data * 8.0 / ch / rate; t.Bitrate = rate * ch / 1000; }
     }
 
+    public static ExtraTags ReadExtra(string path)
+    {
+        try
+        {
+            using var f = Open(path);
+            var g = f.Tag;
+            var pic = g.Pictures.FirstOrDefault(x => x.Type == TagLib.PictureType.FrontCover)?.Data?.Data
+                ?? g.Pictures.FirstOrDefault(x => x.Data?.Count > 0)?.Data?.Data;
+            return new(
+                Fix(g.TitleSort), Join(f, g.PerformersSort), Fix(g.AlbumSort), Join(f, g.AlbumArtistsSort),
+                Fix(g.Conductor), Fix(g.Publisher), Fix(g.Copyright), Fix(g.ISRC), Fix(g.Comment),
+                pic);
+        }
+        catch { return new("", "", "", "", "", "", "", "", "", null); }
+    }
+
     public static bool CanWrite(string path) => Path.GetExtension(path).ToLowerInvariant() is not (".dff" or ".oma" or ".aa3" or ".aac" or ".aifc");
 
     /// <summary>Write tags to a copy first so a failure never damages the original.</summary>
@@ -206,11 +233,20 @@ public static class Tags
                 var id3 = f.GetTag(TagLib.TagTypes.Id3v2) != null;
                 string[] Split(string v) => id3 ? (v.Trim() == "" ? [] : [v.Trim()]) : v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (e.Title != null) g.Title = e.Title;
+                if (e.TitleSort != null) g.TitleSort = e.TitleSort;
                 if (e.Artist != null) g.Performers = Split(e.Artist);
+                if (e.ArtistSort != null) g.PerformersSort = Split(e.ArtistSort);
                 if (e.AlbumArtist != null) g.AlbumArtists = Split(e.AlbumArtist);
+                if (e.AlbumArtistSort != null) g.AlbumArtistsSort = Split(e.AlbumArtistSort);
                 if (e.Album != null) g.Album = e.Album;
+                if (e.AlbumSort != null) g.AlbumSort = e.AlbumSort;
                 if (e.Genre != null) g.Genres = Split(e.Genre);
                 if (e.Composer != null) g.Composers = Split(e.Composer);
+                if (e.Conductor != null) g.Conductor = e.Conductor;
+                if (e.Publisher != null) g.Publisher = e.Publisher;
+                if (e.Copyright != null) g.Copyright = e.Copyright;
+                if (e.Isrc != null) g.ISRC = e.Isrc;
+                if (e.Comment != null) g.Comment = e.Comment;
                 if (e.Year is { } y) g.Year = (uint)Math.Max(0, y);
                 if (e.TrackNo is { } n) g.Track = (uint)Math.Max(0, n);
                 if (e.TrackCount is { } tc) g.TrackCount = (uint)Math.Max(0, tc);

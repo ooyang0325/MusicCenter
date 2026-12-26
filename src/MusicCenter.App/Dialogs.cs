@@ -39,39 +39,182 @@ public static partial class Dialogs
         await w.ShowDialog(owner);
     }
 
-    public static async Task<TagEdit?> Properties(Window owner, IReadOnlyList<Track> l, CoverCache covers)
+    public static async Task<TagEdit?> Properties(MainWindow owner, IReadOnlyList<Track> l, CoverCache covers)
     {
         TagEdit? result = null; Window w = null!; var one = l.Count == 1; var t = l[0]; var ok = l.All(x => Tags.CanWrite(x.Path)); byte[]? pic = null;
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("134,*") }; var row = 0; var orig = new Dictionary<string, string>(); var boxes = new Dictionary<string, TextBox>();
-        void Add(Control a, Control b) { g.RowDefinitions.Add(new RowDefinition(GridLength.Auto)); b.Margin = new Thickness(0, 3); Grid.SetRow(a, row); Grid.SetRow(b, row); Grid.SetColumn(b, 1); g.Children.AddRange([a, b]); row++; }
-        void Field(string key, Func<Track, string> get)
+        var extra = one ? Tags.ReadExtra(t.Path) : new ExtraTags("", "", "", "", "", "", "", "", "", null);
+        var orig = new Dictionary<string, string>(); var boxes = new Dictionary<string, TextBox>();
+
+        // ---- Tab 1: General ----
+        var genGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("168,*"), RowSpacing = 6, Margin = new Thickness(0, 4, 12, 4) };
+        var gRow = 0;
+        void AddGen(Control a, Control b) { genGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto)); Grid.SetRow(a, gRow); Grid.SetRow(b, gRow); Grid.SetColumn(b, 1); genGrid.Children.AddRange([a, b]); gRow++; }
+        TextBox MakeBox(string key, string val, bool mixed = false)
         {
-            var v = l.Select(get).Distinct().ToList(); var b = boxes[key] = new TextBox { Text = v.Count == 1 ? v[0] : "", PlaceholderText = v.Count == 1 ? "" : L.T("mixed"), IsEnabled = ok }; orig[key] = b.Text!; Avalonia.Automation.AutomationProperties.SetName(b, L.T(key)); Add(Lbl(L.T(key)), b);
+            var b = boxes[key] = new TextBox { Text = mixed ? "" : val, PlaceholderText = mixed ? L.T("mixed") : "", IsEnabled = ok };
+            orig[key] = b.Text!; Avalonia.Automation.AutomationProperties.SetName(b, L.T(key)); return b;
         }
-        static string N(int n) => n > 0 ? n.ToString() : ""; static string Of(int a, int b) => b > 0 ? $"{N(a)}/{b}" : N(a);
-        if (one) Field("title", x => x.DisplayTitle); Field("artist", x => x.Artist); Field("album", x => x.Album); Field("albumartist", x => x.AlbumArtist); Field("genre", x => x.Genre); Field("composer", x => x.Composer); Field("year", x => N(x.Year));
-        if (one) Field("trackno", x => Of(x.TrackNo, x.TrackCount)); Field("discno", x => Of(x.DiscNo, x.DiscCount));
+        void Field(string key, Func<Track, string> get, bool showHr = false)
+        {
+            var v = l.Select(get).Distinct().ToList();
+            var b = MakeBox(key, v.Count == 1 ? v[0] : "", v.Count != 1);
+            if (!showHr) { AddGen(Lbl(L.T(key)), b); return; }
+            var dp = new DockPanel();
+            var hr = new Border { Classes = { "hr" }, Margin = new Thickness(0, 0, 8, 0), Child = new TextBlock { Text = "Hi-Res" } };
+            DockPanel.SetDock(hr, Dock.Left); dp.Children.AddRange([hr, b]);
+            AddGen(Lbl(L.T(key)), dp);
+        }
+        void ExtraField(string key, string val) => AddGen(Lbl(L.T(key)), MakeBox(key, val));
+        static string N(int n) => n > 0 ? n.ToString() : "";
+
+        if (one) { Field("title", x => x.DisplayTitle, t.IsHiRes); ExtraField("titlesort", extra.TitleSort); }
+        Field("artist", x => x.Artist); if (one) ExtraField("artistsort", extra.ArtistSort);
+        Field("album", x => x.Album); if (one) ExtraField("albumsort", extra.AlbumSort);
+        Field("albumartist", x => x.AlbumArtist); if (one) ExtraField("albumartistsort", extra.AlbumArtistSort);
+        Field("genre", x => x.Genre);
+        Field("year", x => N(x.Year));
+        Field("composer", x => x.Composer);
         if (one)
-            foreach (var (k, v) in new[] { ("format", t.Codec), ("length", Fmt.Time(t.Duration)), ("samplerate", Fmt.Rate(t.SampleRate)), ("bitdepth", t.BitDepth > 0 ? t.BitDepth + " bit" : "—"), ("bitrate", t.Bitrate + " kbps"), ("size", Fmt.Size(t.Size)), ("songinfo", L.T("info" + t.MusicIdState)), ("tone", L.T("tone" + t.ToneState)), ("plays", t.PlayCount.ToString()), ("added", t.Added.ToLocalTime().ToString("d")), ("location", t.Path) })
-                Add(Lbl(L.T(k)), new SelectableTextBlock { Text = v, TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-        var img = new CoverImage { Width = 170, Height = 170, Decode = 400, Source = l.Select(x => x.Cover).Distinct().Count() == 1 ? t.Cover : null }; var chosen = Lbl(""); chosen.TextTrimming = TextTrimming.CharacterEllipsis; chosen.MaxWidth = 170;
-        var ch = Btn(L.T("changecover"), async () =>
+        {
+            ExtraField("conductor", extra.Conductor);
+            ExtraField("publisher", extra.Publisher);
+            ExtraField("copyright", extra.Copyright);
+            ExtraField("isrc", extra.Isrc);
+            ExtraField("comment", extra.Comment);
+        }
+        if (one)
+        {
+            var tn = boxes["track_no"] = new TextBox { Text = N(t.TrackNo), Width = 64, IsEnabled = ok }; orig["track_no"] = tn.Text!;
+            var tc = boxes["track_cnt"] = new TextBox { Text = N(t.TrackCount), Width = 64, IsEnabled = ok }; orig["track_cnt"] = tc.Text!;
+            AddGen(Lbl(L.T("trackno")), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { tn, Lbl("/"), tc } });
+        }
+        {
+            var dnV = l.Select(x => N(x.DiscNo)).Distinct().ToList();
+            var dcV = l.Select(x => N(x.DiscCount)).Distinct().ToList();
+            var dn = boxes["disc_no"] = new TextBox { Text = dnV.Count == 1 ? dnV[0] : "", PlaceholderText = dnV.Count == 1 ? "" : L.T("mixed"), Width = 64, IsEnabled = ok }; orig["disc_no"] = dn.Text!;
+            var dc = boxes["disc_cnt"] = new TextBox { Text = dcV.Count == 1 ? dcV[0] : "", PlaceholderText = dcV.Count == 1 ? "" : L.T("mixed"), Width = 64, IsEnabled = ok }; orig["disc_cnt"] = dc.Text!;
+            AddGen(Lbl(L.T("discno")), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { dn, Lbl("/"), dc } });
+        }
+        if (one)
+        {
+            AddGen(Lbl(L.T("length")), new TextBlock { Text = Fmt.Time(t.Duration), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 });
+            var stars = new Stars { Value = t.Rating, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            stars.PropertyChanged += (_, e) => { if (e.Property == Stars.ValueProperty && t.Rating != stars.Value) { t.Rating = stars.Value; owner.Lib.MarkDirty(); } };
+            AddGen(Lbl(L.T("rating")), stars);
+        }
+        var genStack = new StackPanel { Spacing = 10 };
+        if (!ok) genStack.Children.Add(new TextBlock { Text = L.T("readonly"), TextWrapping = TextWrapping.Wrap });
+        genStack.Children.Add(genGrid);
+        var acqInfoBtn = Btn(L.T("acquiresonginfo"), () => { w.Close(); owner.Lookup(l); });
+        acqInfoBtn.HorizontalAlignment = HorizontalAlignment.Center; acqInfoBtn.MinWidth = 220; acqInfoBtn.Margin = new Thickness(0, 6, 0, 4);
+        genStack.Children.Add(acqInfoBtn);
+        var genTab = new ScrollViewer { MaxHeight = 460, Content = genStack };
+
+        // ---- Tab 2: Cover art ----
+        var img = new CoverImage { Width = 240, Height = 240, Decode = 480, Radius = 10, Source = l.Select(x => x.Cover).Distinct().Count() == 1 ? t.Cover : null };
+        var coverStatus = Lbl(""); coverStatus.TextTrimming = TextTrimming.CharacterEllipsis;
+        var selCover = Btn(L.T("selectcover"), async () =>
         {
             var f = await w.StorageProvider.OpenFilePickerAsync(new() { FileTypeFilter = [new("JPEG / PNG") { Patterns = ["*.jpg", "*.jpeg", "*.png"], AppleUniformTypeIdentifiers = ["public.jpeg", "public.png"], MimeTypes = ["image/jpeg", "image/png"] }] });
-            if (f.FirstOrDefault()?.TryGetLocalPath() is not { } p) return; pic = await File.ReadAllBytesAsync(p); img.Source = covers.Store(pic) ?? img.Source; chosen.Text = Path.GetFileName(p);
-        }); ch.IsEnabled = ok; ch.HorizontalAlignment = HorizontalAlignment.Stretch;
+            if (f.FirstOrDefault()?.TryGetLocalPath() is not { } p) return;
+            pic = await File.ReadAllBytesAsync(p); img.Source = covers.Store(pic) ?? img.Source; coverStatus.Text = Path.GetFileName(p);
+        }); selCover.IsEnabled = ok; selCover.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var delCover = Btn(L.T("deletecover"), () => { pic = []; img.Source = null; coverStatus.Text = L.T("deletecover"); });
+        delCover.IsEnabled = ok; delCover.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var expCover = Btn(L.T("exportcover"), async () =>
+        {
+            var data = pic is { Length: > 0 } ? pic : extra.CoverBytes ?? (img.Source != null && covers.PathOf(img.Source) is { } cp && File.Exists(cp) ? await File.ReadAllBytesAsync(cp) : null);
+            if (data == null) return;
+            var f = await w.StorageProvider.SaveFilePickerAsync(new() { SuggestedFileName = AppPaths.Sanitize(t.Album != "" ? t.Album : t.DisplayTitle) + ".jpg" });
+            if (f?.TryGetLocalPath() is { } p) { await File.WriteAllBytesAsync(p, data); coverStatus.Text = Path.GetFileName(p); }
+        }); expCover.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var acqCover = Btn(L.T("acquirecover"), () => { w.Close(); owner.Lookup(l); }); acqCover.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var coverTab = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 8) };
+        var cLeft = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 28, 0), Children = { img, coverStatus } };
+        var cRight = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Top, MinWidth = 200, Children = { selCover, delCover, expCover, acqCover } };
+        Grid.SetColumn(cRight, 1); coverTab.Children.AddRange([cLeft, cRight]);
+
+        // ---- Tab 3: File ----
+        var fileStack = new StackPanel { Spacing = 12, Margin = new Thickness(0, 4, 12, 4) };
+        if (one)
+        {
+            var locBtn = Btn(L.T("reveal"), () => owner.Reveal(t.Path));
+            var locRow = new DockPanel(); DockPanel.SetDock(locBtn, Dock.Right); locBtn.Margin = new Thickness(12, 0, 0, 0);
+            locRow.Children.AddRange([locBtn, new SelectableTextBlock { Text = t.Path, TextWrapping = TextWrapping.Wrap, FontSize = 13, VerticalAlignment = VerticalAlignment.Center }]);
+            fileStack.Children.AddRange([Lbl(L.T("location")), locRow]);
+            fileStack.Children.Add(new StackPanel { Spacing = 2, Children = { Lbl(L.T("format")), new SelectableTextBlock { Text = t.Codec, FontSize = 13 } } });
+
+            Control Pair(string k1, string v1, string k2, string v2)
+            {
+                var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+                var s1 = new StackPanel { Spacing = 2, Children = { Lbl(L.T(k1)), new SelectableTextBlock { Text = v1, FontSize = 13 } } };
+                var s2 = new StackPanel { Spacing = 2, Children = { Lbl(L.T(k2)), new SelectableTextBlock { Text = v2, FontSize = 13 } } };
+                Grid.SetColumn(s2, 1); g.Children.AddRange([s1, s2]); return g;
+            }
+            Control Sep() => new Border { Height = 1, Margin = new Thickness(0, 4), [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line") };
+
+            fileStack.Children.Add(Pair("bitrate", t.Bitrate + " kbps", "samplerate", Fmt.Rate(t.SampleRate)));
+            fileStack.Children.Add(Pair("bitdepth", t.BitDepth > 0 ? t.BitDepth + " bit" : "—", "size", Fmt.Size(t.Size)));
+            fileStack.Children.Add(Pair("channels", t.Channels > 0 ? t.Channels + " ch" : "—", "tone", L.T("tone" + t.ToneState)));
+            fileStack.Children.Add(Pair("songinfo", L.T("info" + t.MusicIdState), "musicid", string.IsNullOrEmpty(t.MusicId) ? "—" : t.MusicId));
+            fileStack.Children.Add(Sep());
+            fileStack.Children.Add(Pair("added", t.Added.ToLocalTime().ToString("g"), "lastupdated", t.Modified.ToLocalTime().ToString("g")));
+            fileStack.Children.Add(Pair("lastplayed", t.LastPlayed?.ToLocalTime().ToString("g") ?? "—", "plays", t.PlayCount.ToString()));
+
+            if (Path.GetExtension(t.Path).Equals(".flac", StringComparison.OrdinalIgnoreCase))
+            {
+                fileStack.Children.Add(Sep());
+                var (_, _, _, _, storedMd5) = FlacVerify.ReadStreamInfo(t.Path);
+                var md5Text = new SelectableTextBlock { Text = storedMd5 ?? L.T("md5none"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+                var md5Status = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap }; md5Status.Classes.Add("sec");
+                Button verifyBtn = null!;
+                verifyBtn = Btn(L.T("verifymd5"), async () =>
+                {
+                    verifyBtn.IsEnabled = false; md5Status.Text = L.T("verifying");
+                    var res = await Task.Run(() => FlacVerify.Verify(t.Path));
+                    md5Status.Text = res.Error != null ? L.F("errorx", res.Error)
+                        : !res.HasMd5 ? L.T("md5none")
+                        : res.Matched ? L.T("md5ok")
+                        : L.F("md5fail", res.ComputedHex ?? "?");
+                    verifyBtn.IsEnabled = true;
+                });
+                verifyBtn.IsEnabled = storedMd5 != null;
+                var md5Row = new DockPanel(); DockPanel.SetDock(verifyBtn, Dock.Right); verifyBtn.Margin = new Thickness(12, 0, 0, 0);
+                md5Row.Children.AddRange([verifyBtn, md5Text]);
+                fileStack.Children.AddRange([Lbl(L.T("flacmd5")), md5Row, md5Status]);
+            }
+        }
+        else
+        {
+            fileStack.Children.Add(new TextBlock { Text = L.F("nsongs", l.Count), FontSize = 14 });
+        }
+        var fileTab = new ScrollViewer { MaxHeight = 460, Content = fileStack };
+
         void Save()
         {
             string? D(string k) => boxes.TryGetValue(k, out var b) && (b.Text ?? "") != orig[k] ? (b.Text ?? "").Trim() : null;
-            static (int?, int?) P(string? s) { if (s == null) return (null, null); var a = s.Split('/'); int.TryParse(a[0], out var x); var y = 0; if (a.Length > 1) int.TryParse(a[1], out y); return (x, y); }
-            var (tn, tc) = P(D("trackno")); var (dn, dc) = P(D("discno"));
-            result = new TagEdit { Title = D("title"), Artist = D("artist"), Album = D("album"), AlbumArtist = D("albumartist"), Genre = D("genre"), Composer = D("composer"), Year = D("year") is { } y ? int.TryParse(y, out var yi) ? yi : 0 : null, TrackNo = tn, TrackCount = tc, DiscNo = dn, DiscCount = dc, Cover = pic };
-            if (result == new TagEdit()) result = null; w.Close();
+            int? I(string k) => D(k) is { } s ? (int.TryParse(s, out var v) ? v : 0) : null;
+            result = new TagEdit
+            {
+                Title = D("title"), TitleSort = D("titlesort"),
+                Artist = D("artist"), ArtistSort = D("artistsort"),
+                Album = D("album"), AlbumSort = D("albumsort"),
+                AlbumArtist = D("albumartist"), AlbumArtistSort = D("albumartistsort"),
+                Genre = D("genre"), Composer = D("composer"),
+                Conductor = D("conductor"), Publisher = D("publisher"),
+                Copyright = D("copyright"), Isrc = D("isrc"), Comment = D("comment"),
+                Year = I("year"), TrackNo = I("track_no"), TrackCount = I("track_cnt"),
+                DiscNo = I("disc_no"), DiscCount = I("disc_cnt"), Cover = pic
+            };
+            if (result == new TagEdit()) result = null;
+            w.Close();
         }
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto") }; var left = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 22, 0), Children = { img, ch, chosen } };
-        var right = new StackPanel(); if (!ok) right.Children.Add(new TextBlock { Text = L.T("readonly"), Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap }); right.Children.Add(g); Grid.SetColumn(right, 1);
-        var sv = Btn(L.T("save"), Save, true); sv.IsEnabled = ok; var bar = Bar(Btn(L.T("cancel"), () => w.Close()), sv); Grid.SetRow(bar, 1); Grid.SetColumnSpan(bar, 2); body.Children.AddRange([left, right, bar]);
-        w = Win(one ? t.DisplayTitle : L.F("nsongs", l.Count), 680, body); await w.ShowDialog(owner); return result;
+
+        static TabItem Tab(string k, Control c) => new() { Header = L.T(k), FontSize = 15, Content = new Border { Padding = new Thickness(0, 12, 0, 0), MinHeight = 430, Child = c } };
+        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("tabgeneral", genTab), Tab("tabcover", coverTab), Tab("tabfile", fileTab) } };
+        var sv = Btn(L.T("ok"), Save, true); sv.IsEnabled = ok;
+        w = Win(one ? t.DisplayTitle : L.F("nsongs", l.Count), 720, new StackPanel { Children = { tabs, Bar(Btn(L.T("cancel"), () => w.Close()), sv) } });
+        await w.ShowDialog(owner); return result;
     }
 
     public static async Task Settings(MainWindow owner)

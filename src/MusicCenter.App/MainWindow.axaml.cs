@@ -103,6 +103,7 @@ public partial class MainWindow : Window
             return;
         }
         if (!string.IsNullOrEmpty(Search.Text)) Search.Text = "";
+        _back.Clear();
         Go(new Page(n.Key, n.Data as string ?? ""));
     }
     internal void Go(Page p) { if (p == _page && _shown) { Show(p, true); return; } if (_shown && _page.Kind != "search") _back.Push(_page); _shown = true; _sort = null; _desc = false; Show(p, true); }
@@ -180,7 +181,7 @@ public partial class MainWindow : Window
         var cur = Player.Current; var useNo = p.Kind == "album" && _sort == null;
         _rows = tiles || albumList ? [] : new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, useNo && t.TrackNo > 0 ? t.TrackNo : i + 1, _ => Lib.MarkDirty()) { IsCurrent = t == cur }));
         HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadSub.Cursor = _headArtist != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Radius = p.Kind == "artist" ? 200 : 10; HeadCover.Source = cover;
-        BBack.IsVisible = _back.Count > 0; TrackPane.IsVisible = !tiles && !albumList; Tiles.IsVisible = tiles; AlbumList.IsVisible = albumList;
+        BBack.IsVisible = _back.Count > 0 && p.Kind is "album" or "artist" or "search"; TrackPane.IsVisible = !tiles && !albumList; Tiles.IsVisible = tiles; AlbumList.IsVisible = albumList;
         var albumItems = albumList ? (p.Kind == "artist" ? Lib.Artists.FirstOrDefault(a => a.Name == p.Arg)?.Albums : Lib.Albums) : null;
         AlbumList.ItemsSource = albumItems?.Select((a, i) => new AlbumRow(a, i + 1)).ToList();
         var off = Tracks.Scroll?.Offset;

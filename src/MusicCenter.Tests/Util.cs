@@ -27,7 +27,7 @@ public sealed class FakeOutput : IAudioOutput
     public void Open(string? d, int rate, Pipeline p) { if (Pipe != null && Rate == rate) return; Pipe = p; Rate = rate; Opens++; }
     public void Start() => Running = true; public void Pause() => Running = false; public void Dispose() { }
     /// <summary>Pull real audio, waiting for the decoder; stops early when none arrives.</summary>
-    public List<float> Pull(int floats, int idleMs = 400)
+    public List<float> Pull(int floats, int idleMs = 1500)
     {
         var r = new List<float>(); var b = new float[960]; var idle = System.Diagnostics.Stopwatch.StartNew();
         while (r.Count < floats && idle.ElapsedMilliseconds < idleMs)

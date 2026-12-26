@@ -17,18 +17,24 @@ public sealed class CoverImage : Control
 
     public static Func<string?, string?> Resolve = _ => null;
     static readonly LinkedList<(string Key, Bitmap Bmp)> Lru = new(); static readonly Dictionary<string, LinkedListNode<(string Key, Bitmap Bmp)>> Map = [];
-    static readonly SemaphoreSlim Gate = new(3);
+    static readonly SemaphoreSlim Gate = new(4);
     Bitmap? _bmp;
-    public CoverImage() => RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+    public CoverImage() => RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.MediumQuality);
 
     static CoverImage() { AffectsRender<CoverImage>(RadiusProperty); SourceProperty.Changed.AddClassHandler<CoverImage>((c, _) => c.Load()); }
 
     async void Load()
     {
-        var src = Source; var size = Decode; _bmp = null; InvalidateVisual();
-        if (src == null) return;
+        var src = Source; var size = Decode;
+        if (src == null) { if (_bmp != null) { _bmp = null; InvalidateVisual(); } return; }
         var key = src + "@" + size;
-        if (Map.TryGetValue(key, out var n)) { Lru.Remove(n); Lru.AddFirst(n); _bmp = n.Value.Bmp; return; }
+        if (Map.TryGetValue(key, out var n))
+        {
+            Lru.Remove(n); Lru.AddFirst(n);
+            if (!ReferenceEquals(_bmp, n.Value.Bmp)) { _bmp = n.Value.Bmp; InvalidateVisual(); }
+            return;
+        }
+        if (_bmp != null) { _bmp = null; InvalidateVisual(); }
         var path = Resolve(src); if (path == null) return;
         await Gate.WaitAsync();
         Bitmap? b = null;
@@ -39,7 +45,7 @@ public sealed class CoverImage : Control
         {
             Map[key] = Lru.AddFirst((key, b));
             // Dropped bitmaps are left to the finalizer: a control may still be drawing one.
-            while (Lru.Count > 160) { Map.Remove(Lru.Last!.Value.Key); Lru.RemoveLast(); }
+            while (Lru.Count > 320) { Map.Remove(Lru.Last!.Value.Key); Lru.RemoveLast(); }
         }
         if (Source == src) { _bmp = b; InvalidateVisual(); }
     }
@@ -70,8 +76,8 @@ public sealed class Stars : Control
     static Stars() => AffectsRender<Stars>(ValueProperty);
     public Stars() { Width = 80; Height = 24; }
     int At(double x) => Math.Clamp((int)(x / 16) + 1, 1, 5);
-    protected override void OnPointerMoved(Avalonia.Input.PointerEventArgs e) { _hover = At(e.GetPosition(this).X); InvalidateVisual(); }
-    protected override void OnPointerExited(Avalonia.Input.PointerEventArgs e) { _hover = 0; InvalidateVisual(); }
+    protected override void OnPointerMoved(Avalonia.Input.PointerEventArgs e) { var h = At(e.GetPosition(this).X); if (h == _hover) return; _hover = h; InvalidateVisual(); }
+    protected override void OnPointerExited(Avalonia.Input.PointerEventArgs e) { if (_hover == 0) return; _hover = 0; InvalidateVisual(); }
     protected override void OnPointerPressed(Avalonia.Input.PointerPressedEventArgs e)
     { if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return; var v = At(e.GetPosition(this).X); Value = v == Value ? 0 : v; e.Handled = true; }
     public override void Render(DrawingContext c)

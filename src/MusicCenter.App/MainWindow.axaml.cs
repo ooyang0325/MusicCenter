@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         Width = Math.Max(MinWidth, lib.Settings.WindowWidth); Height = Math.Max(MinHeight, lib.Settings.WindowHeight);
         _watch = new FolderWatch(() => Dispatcher.UIThread.Post(RescanWatched));
         InitPlayer(); InitMenu(); ApplyDisplaySettings();
+        SmoothScroll.Attach(Tracks, 110); SmoothScroll.Attach(Tiles, 130); SmoothScroll.Attach(AlbumList, 110); SmoothScroll.Attach(Nav, 90);
         void Glass() => Classes.Set("translucent", ActualTransparencyLevel != WindowTransparencyLevel.None); // opaque where the desktop cannot blur
         PropertyChanged += (_, e) => { if (e.Property == ActualTransparencyLevelProperty) Glass(); }; Glass();
 

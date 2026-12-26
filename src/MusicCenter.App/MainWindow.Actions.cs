@@ -19,11 +19,18 @@ public partial class MainWindow
         NativeMenuItem M(string k, params NativeMenuItemBase[] items) { var m = new NativeMenu(); foreach (var i in items) m.Add(i); return new NativeMenuItem(L.T(k)) { Menu = m }; }
         var menu = new NativeMenu();
         menu.Add(M("file", I("importfiles", ImportFiles, Key.O), I("importfolder", ImportFolder, Key.O, KeyModifiers.Shift), I("importplaylist", ImportPlaylist), I("importlegacy", ImportLegacy), new NativeMenuItemSeparator(), I("backup", BackupLibrary), I("restore", RestoreLibrary), new NativeMenuItemSeparator(), I("newplaylist", () => NewPlaylist([]), Key.N), I("exportplaylist", ExportPlaylist), new NativeMenuItemSeparator(), I("searchinfo", () => Lookup(Selected())), I("tone…", () => AnalyzeTone(Selected())), I("properties", EditSelected, Key.I), I("settings…", () => _ = Dialogs.Settings(this), Key.OemComma)));
+        menu.Add(M("viewmenu",
+            M("textsize", I("sizes", () => SetTextSize("S")), I("sizem", () => SetTextSize("M")), I("sizel", () => SetTextSize("L"))),
+            M("listspacing", I("spacingstd", () => SetListSpacing("standard")), I("spacingnarrow", () => SetListSpacing("narrow"))),
+            M("theme", I("system", () => SetTheme("system")), I("light", () => SetTheme("light")), I("dark", () => SetTheme("dark")))));
         menu.Add(M("playback", I("playpause", Player.Toggle, Key.P), I("next", Player.Next, Key.Right), I("prev", Player.Previous, Key.Left), new NativeMenuItemSeparator(), I("shuffle", () => SetShuffle(!Player.Shuffle)), I("eq", ShowEq, Key.E), I("queue", ShowQueue, Key.U)));
         menu.Add(M("library", I("songs", () => Go(new("songs")), Key.D1), I("albums", () => Go(new("albums")), Key.D2), I("artists", () => Go(new("artists")), Key.D3), I("search", () => { Search.Focus(); Search.SelectAll(); }, Key.F)));
         menu.Add(M("help", I("about", () => _ = Dialogs.About(this))));
         NativeMenu.SetMenu(this, menu);
     }
+    void SetTextSize(string v) { Lib.Settings.TextSize = v; Lib.MarkDirty(); ApplyDisplaySettings(); }
+    void SetListSpacing(string v) { Lib.Settings.ListSpacing = v; Lib.MarkDirty(); ApplyDisplaySettings(); }
+    void SetTheme(string v) { Lib.Settings.Theme = v; Lib.MarkDirty(); App.SetTheme(v); }
 
     // ---- long tasks ----
     void Status(string text, bool sticky = false)

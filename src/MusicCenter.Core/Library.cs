@@ -93,12 +93,22 @@ public sealed class Library
 
     IReadOnlyList<Artist> BuildArtists()
     {
+        var byAlbumArtist = !string.Equals(Settings.ArtistGrouping, "song", StringComparison.OrdinalIgnoreCase);
         var map = new Dictionary<string, (string name, List<Track> tracks, List<Album> albums)>(StringComparer.CurrentCultureIgnoreCase);
         foreach (var al in Albums)
             foreach (var t in al.Tracks)
             {
-                var names = t.Artist.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
-                if (al.Artist != "" && names.Count > 0 && !names.Contains(al.Artist, StringComparer.CurrentCultureIgnoreCase)) names.Add(al.Artist);
+                List<string> names;
+                if (byAlbumArtist)
+                {
+                    var primary = t.AlbumArtist != "" ? t.AlbumArtist : al.Artist != "" ? al.Artist : t.Artist;
+                    names = primary.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+                }
+                else
+                {
+                    names = t.Artist.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+                    if (al.Artist != "" && names.Count > 0 && !names.Contains(al.Artist, StringComparer.CurrentCultureIgnoreCase)) names.Add(al.Artist);
+                }
                 if (names.Count == 0) names.Add("");
                 foreach (var n in names.Distinct(StringComparer.CurrentCultureIgnoreCase))
                 {

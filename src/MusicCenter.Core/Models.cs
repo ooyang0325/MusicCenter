@@ -87,6 +87,9 @@ public sealed class EqPreset
 public sealed class Settings
 {
     public string Theme { get; set; } = "system";
+    public string TextSize { get; set; } = "M";
+    public string ListSpacing { get; set; } = "standard";
+    public string ArtistGrouping { get; set; } = "album";
     public string Language { get; set; } = "";
     public double Volume { get; set; } = 0.7;
     public bool Muted { get; set; }

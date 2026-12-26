@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         Player = new Player(output, a => Dispatcher.UIThread.Post(a));
         Width = Math.Max(MinWidth, lib.Settings.WindowWidth); Height = Math.Max(MinHeight, lib.Settings.WindowHeight);
         _watch = new FolderWatch(() => Dispatcher.UIThread.Post(RescanWatched));
-        InitPlayer(); InitMenu();
+        InitPlayer(); InitMenu(); ApplyDisplaySettings();
         void Glass() => Classes.Set("translucent", ActualTransparencyLevel != WindowTransparencyLevel.None); // opaque where the desktop cannot blur
         PropertyChanged += (_, e) => { if (e.Property == ActualTransparencyLevelProperty) Glass(); }; Glass();
 
@@ -78,6 +78,13 @@ public partial class MainWindow : Window
         Closing += (_, _) => { _cts?.Cancel(); _auto?.Cancel(); SaveState(); try { Lib.Save(); } catch (Exception) { } _tick.Stop(); _watch.Dispose(); Player.Dispose(); };
     }
 
+    internal void ApplyDisplaySettings()
+    {
+        var s = Lib.Settings;
+        Classes.Set("text-s", s.TextSize == "S");
+        Classes.Set("text-l", s.TextSize == "L");
+        Classes.Set("list-narrow", s.ListSpacing == "narrow");
+    }
     void TrySave() { if (!Lib.Dirty) return; try { SaveState(); Lib.Save(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status(L.F("errorx", e.Message)); } }
     void SaveState()
     {

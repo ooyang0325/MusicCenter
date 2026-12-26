@@ -3,6 +3,9 @@
     <FontFamily x:Key="AppFont">SF Pro Text, SF Pro Display, -apple-system, BlinkMacSystemFont, PingFang TC, Hiragino Sans, Segoe UI Variable Text, Microsoft JhengHei UI, Inter, sans-serif</FontFamily>
   </Styles.Resources>
   <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource Bg}" /><Setter Property="FontFamily" Value="{StaticResource AppFont}" /><Setter Property="FontSize" Value="14" /><Setter Property="Foreground" Value="{DynamicResource Fg}" /></Style>
+  <Style Selector="Window.text-s"><Setter Property="FontSize" Value="12.5" /></Style>
+  <Style Selector="Window.text-l"><Setter Property="FontSize" Value="16" /></Style>
+  <Style Selector="Window.list-narrow ListBox.tracks ListBoxItem"><Setter Property="Height" Value="44" /><Setter Property="Margin" Value="8,1" /></Style>
   <Style Selector="Window.translucent"><Setter Property="Background" Value="{DynamicResource BgGlass}" /></Style>
   <Style Selector="TextBlock"><Setter Property="LetterSpacing" Value="0.6" /><Setter Property="LineHeight" Value="22" /></Style>
   <Style Selector="Button, TextBox, ComboBox, CheckBox, MenuItem"><Setter Property="LetterSpacing" Value="0.5" /></Style>

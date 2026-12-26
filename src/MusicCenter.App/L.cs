@@ -118,6 +118,17 @@ public static class L
         ["hr"] = ["HR", "HR", "HR"],
         ["songcolumns"] = ["歌曲列表顯示項目", "Items Shown on Song List", "曲リストの表示項目"],
         ["resetwidths"] = ["重設欄寬", "Reset Column Widths", "列幅をリセット"],
+        ["viewmenu"] = ["檢視", "View", "表示"],
+        ["textsize"] = ["文字大小", "Text Size", "文字サイズ"],
+        ["sizes"] = ["小 (S)", "Small (S)", "小 (S)"],
+        ["sizem"] = ["中 (M，預設)", "Medium (M, default)", "中 (M、既定)"],
+        ["sizel"] = ["大 (L)", "Large (L)", "大 (L)"],
+        ["listspacing"] = ["清單顯示間距", "List Display Spacing", "リストの表示間隔"],
+        ["spacingstd"] = ["標準", "Standard", "標準"],
+        ["spacingnarrow"] = ["窄", "Narrow", "狭い"],
+        ["artistgrouping"] = ["顯示演出者", "Show Artists", "アーティストの表示"],
+        ["groupbyalbum"] = ["依專輯演出者分類", "Sort by Album Artist", "アルバムアーティスト別に分類"],
+        ["groupbysong"] = ["依歌曲演出者分類", "Sort by Song Artist", "曲のアーティスト別に分類"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

@@ -11,8 +11,8 @@ public sealed class SongColumnsModel : INotifyPropertyChanged
     public static readonly string[] DefaultVisible = ["hr", "artist", "album", "rating", "format", "length", "size"];
     static readonly Dictionary<string, double> DefaultWidths = new()
     {
-        ["title"] = 270, ["hr"] = 58, ["artist"] = 175, ["album"] = 175, ["rating"] = 96,
-        ["format"] = 118, ["length"] = 68, ["size"] = 84, ["genre"] = 110, ["year"] = 64, ["plays"] = 68
+        ["title"] = 240, ["hr"] = 52, ["artist"] = 160, ["album"] = 160, ["rating"] = 92,
+        ["format"] = 110, ["length"] = 64, ["size"] = 80, ["genre"] = 110, ["year"] = 64, ["plays"] = 68
     };
 
     readonly HashSet<string> _vis = new(DefaultVisible);

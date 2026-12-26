@@ -40,6 +40,11 @@ public partial class MainWindow : Window
         Heads.ContextRequested += OnHeadMenu;
         foreach (var b in HeadButtons()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
         Tracks.TemplateApplied += (_, _) => { if (Tracks.Scroll is ScrollViewer sv) sv.ScrollChanged += (_, _) => HeadScroll.Offset = new Vector(sv.Offset.X, 0); };
+        Tracks.AddHandler(Control.RequestBringIntoViewEvent, (_, e) =>
+        {
+            if (e.TargetObject is ListBoxItem && Tracks.Scroll is ScrollViewer sv && sv.Viewport.Width > 0)
+                e.TargetRect = new Rect(sv.Offset.X, e.TargetRect.Y, Math.Min(sv.Viewport.Width, Math.Max(1, e.TargetRect.Width)), e.TargetRect.Height);
+        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
         BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (AllShown() is { Count: > 0 } all) { if (Player.Shuffle) SetShuffle(false); PlayTracks(all, 0); } };
         BShuffleAll.Click += (_, _) => { var l = AllShown(); if (l.Count == 0) return; if (!Player.Shuffle) SetShuffle(true); PlayTracks(l, Random.Shared.Next(l.Count)); };
         BMore.Click += (_, _) => { if (_page.Kind == "device") { _manual.Remove(_page.Arg); PollDevices(); Go(new("songs")); } else if (_page.Kind == "album") Lookup(_rows.Select(r => r.T).ToList()); };

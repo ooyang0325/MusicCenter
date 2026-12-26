@@ -94,6 +94,34 @@ internal sealed class AsioOutput : IDisposable
     static T V<T>(IntPtr o, int slot) where T : class
         => (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(o), slot * IntPtr.Size), typeof(T));
 
+    public static int FindBestRate(string? driverName, int desiredRate)
+    {
+        if (!OperatingSystem.IsWindows() || desiredRate <= 0) return desiredRate;
+        return FindBestRateWin(driverName, desiredRate);
+    }
+
+    [SupportedOSPlatform("windows")]
+    static int FindBestRateWin(string? driverName, int desiredRate)
+    {
+        IntPtr asio = IntPtr.Zero;
+        try
+        {
+            var drivers = ListDriversWin();
+            var chosen = driverName ?? drivers.FirstOrDefault().Name;
+            if (string.IsNullOrEmpty(chosen)) return desiredRate;
+            using var key = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\ASIO\{chosen}");
+            if (key?.GetValue("CLSID") is not string clsidStr || !Guid.TryParse(clsidStr, out var clsid)) return desiredRate;
+            CoInitializeEx(IntPtr.Zero, 0);
+            var iid = clsid;
+            if (CoCreateInstance(ref clsid, IntPtr.Zero, 1, ref iid, out asio) < 0 || asio == IntPtr.Zero) return desiredRate;
+            if (V<DInit>(asio, 3)(asio, IntPtr.Zero) == 0) return desiredRate;
+            var canSr = V<DCanRate>(asio, 11);
+            return DeviceOutput.RankRates(desiredRate, sr => canSr(asio, sr) == 0);
+        }
+        catch { return desiredRate; }
+        finally { if (asio != IntPtr.Zero) try { Marshal.Release(asio); } catch { } }
+    }
+
     public void Open(string? driverName, int rate, Pipeline source, bool nativeDsd = false, bool dop = false)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("ASIO is only supported on Windows.");

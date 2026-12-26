@@ -20,6 +20,7 @@ internal sealed class CoreAudioDopOutput : IDisposable
     const uint PropDefaultOutputDevice = 0x644F7574;      // 'dOut'
     const uint PropObjectName = 0x6C6E616D;               // 'lnam'
     const uint PropNominalSampleRate = 0x6E737274;        // 'nsrt'
+    const uint PropAvailableNominalSampleRates = 0x6E737223; // 'nsr#'
     const uint PropTransportType = 0x7472616E;          // 'tran'
     const uint TransportBuiltIn = 0x626C746E;           // 'bltn'
     const uint TransportBluetooth = 0x626C7565;         // 'blue'
@@ -328,6 +329,36 @@ internal sealed class CoreAudioDopOutput : IDisposable
     }
 
     public void Dispose() => Close();
+
+    public static int FindBestRate(string? deviceName, int desiredRate)
+    {
+        if (!OperatingSystem.IsMacOS() || desiredRate <= 0) return desiredRate;
+        return FindBestRateMac(deviceName, desiredRate);
+    }
+
+    [SupportedOSPlatform("macos")]
+    static int FindBestRateMac(string? deviceName, int desiredRate)
+    {
+        try
+        {
+            uint devId = FindDevice(deviceName);
+            if (devId == 0) return desiredRate;
+            var addr = new AudioObjectPropertyAddress { Selector = PropAvailableNominalSampleRates, Scope = ScopeGlobal, Element = ElementMain };
+            if (AudioObjectGetPropertyDataSize(devId, ref addr, 0, IntPtr.Zero, out uint size) != 0 || size == 0) return desiredRate;
+            int count = (int)(size / (uint)Marshal.SizeOf<AudioValueRange>());
+            if (count <= 0) return desiredRate;
+            var ranges = new AudioValueRange[count];
+            var h = GCHandle.Alloc(ranges, GCHandleType.Pinned);
+            try
+            {
+                if (AudioObjectGetPropertyData(devId, ref addr, 0, IntPtr.Zero, ref size, h.AddrOfPinnedObject()) != 0)
+                    return desiredRate;
+            }
+            finally { h.Free(); }
+            return DeviceOutput.RankRates(desiredRate, sr => ranges.Any(r => sr >= r.Minimum - 0.5 && sr <= r.Maximum + 0.5));
+        }
+        catch { return desiredRate; }
+    }
 
     static uint FindDevice(string? name)
     {

@@ -17,6 +17,7 @@ public partial class MainWindow
     {
         var s = Lib.Settings;
         Player.DseeFactory = CreateDseeForTrack;
+        Player.DseeFactoryAtRate = CreateDseeForTrackAtRate;
         Player.GetNextList = NextListAfter;
         Player.SetRepeat(s.Repeat); Player.SetShuffle(s.Shuffle); Player.SetDevice(s.OutputDevice); ApplyEq(); ApplyVolume(); ApplyAudioEffects();
         BPlay.Click += (_, _) => Player.Toggle(); BNext.Click += (_, _) => Player.Next(); BPrev.Click += (_, _) => Player.Previous();
@@ -230,11 +231,16 @@ public partial class MainWindow
     DseeUltimatePipeline? CreateDseeForTrack(Track t)
     {
         var s = Lib.Settings;
+        int rate = s.DseeOutputRate is 48000 or 96000 or 192000 ? s.DseeOutputRate : 96000;
+        return CreateDseeForTrackAtRate(t, rate);
+    }
+    DseeUltimatePipeline? CreateDseeForTrackAtRate(Track t, int rate)
+    {
+        var s = Lib.Settings;
         if (!s.DseeEnabled || t.SampleRate > 48000) return null;
         var wdir = DseeWeightSelector.FindWeightsDir(s.DseeWeightsDir);
         if (wdir == null) return null;
         var sel = DseeWeightSelector.Resolve(wdir, t.Path, t.Codec, t.Bitrate, t.SampleRate);
-        int rate = s.DseeOutputRate is 48000 or 96000 or 192000 ? s.DseeOutputRate : 96000;
         return new DseeUltimatePipeline(sel.DsxParamPath, sel.DrangeparaPath, new DseeConfig { OutputRate = rate, CutoffBand = sel.CutoffBand });
     }
 

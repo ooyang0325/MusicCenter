@@ -81,11 +81,16 @@ public static class SignalPath
             stages.Add(new SignalStage(SignalStageKind.Decoder, "Decoder", bitLabel, isLosslessSrc ? SignalQuality.Lossless : srcQuality));
         }
 
-        // 3. DSEE Ultimate
+        // 3. DSEE Ultimate or Best-Exclusive-Rate Resampler
         if (player.DseeActive && src != null)
         {
             stages.Add(new SignalStage(SignalStageKind.Dsp, "DSEE Ultimate", $"{FmtRate(src.NativeRate)} → {FmtRate(src.Rate)} · 24-bit AI Restoration", SignalQuality.Enhanced));
             overall = overall == SignalQuality.Lossless ? SignalQuality.Enhanced : overall;
+        }
+        else if (!isDirectDsd && !isDsd && src != null && src.NativeRate > 0 && src.Rate != src.NativeRate)
+        {
+            stages.Add(new SignalStage(SignalStageKind.Dsp, "Resampler", $"{FmtRate(src.NativeRate)} → {FmtRate(src.Rate)} · Best Exclusive Rate", SignalQuality.Enhanced));
+            overall = Combine(overall, SignalQuality.Enhanced);
         }
 
         // 4. Dynamic Normalizer (bypassed in Native DSD / DoP)

@@ -14,6 +14,7 @@ public interface IAudioOutput : IDisposable
     AudioOutputMode Mode { get => AudioOutputMode.Shared; set { } }
     DsdMode DsdMode { get => DsdMode.Auto; set { } }
     OutputTelemetry? Telemetry => null;
+    int NegotiateRate(string? device, int desiredRate, int bitDepth) => desiredRate;
     bool SupportsAutoDop(string? device) => true;
     IReadOnlyList<(string Name, bool Default)> Devices();
     /// <summary>Open the device for this rate if it is not already open.</summary>
@@ -51,6 +52,33 @@ public sealed class DeviceOutput : IAudioOutput
             catch { }
         }
         return new MiniAudioEngine();
+    }
+
+    public int NegotiateRate(string? device, int desiredRate, int bitDepth) => _mode switch
+    {
+        AudioOutputMode.Asio when OperatingSystem.IsWindows() => AsioOutput.FindBestRate(device, desiredRate),
+        AudioOutputMode.Exclusive when OperatingSystem.IsWindows() => WasapiDopOutput.FindBestExclusiveRate(device, desiredRate, bitDepth),
+        AudioOutputMode.Exclusive when OperatingSystem.IsMacOS() => CoreAudioDopOutput.FindBestRate(device, desiredRate),
+        AudioOutputMode.Exclusive when OperatingSystem.IsLinux() => AlsaDsdOutput.FindBestRate(device, desiredRate),
+        _ => desiredRate,
+    };
+
+    /// <summary>Pick the best DAC-supported sample rate: exact native -> same clock family -> cross-family.</summary>
+    internal static int RankRates(int desiredRate, Func<int, bool> supports)
+    {
+        if (desiredRate <= 0) return 48000;
+        if (supports(desiredRate)) return desiredRate;
+
+        int[] fam44 = [352800, 176400, 88200, 44100];
+        int[] fam48 = [384000, 192000, 96000, 48000];
+        int[] sameFam = desiredRate % 44100 == 0 ? fam44 : desiredRate % 48000 == 0 ? fam48 : [];
+        foreach (var r in sameFam.Where(r => r < desiredRate)) if (supports(r)) return r;
+        foreach (var r in sameFam.Where(r => r > desiredRate).Order()) if (supports(r)) return r;
+
+        int[] all = [384000, 352800, 192000, 176400, 96000, 88200, 48000, 44100];
+        foreach (var r in all.Where(r => r <= desiredRate)) if (supports(r)) return r;
+        foreach (var r in all.Where(r => r > desiredRate).Order()) if (supports(r)) return r;
+        return desiredRate;
     }
 
     public bool SupportsAutoDop(string? device) => _mode switch

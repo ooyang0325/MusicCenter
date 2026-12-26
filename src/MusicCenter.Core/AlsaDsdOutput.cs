@@ -27,6 +27,7 @@ internal sealed class AlsaDsdOutput : IDisposable
     [DllImport(Lib)] static extern int snd_pcm_hw_params_set_format(IntPtr pcm, IntPtr paramsPtr, int format);
     [DllImport(Lib)] static extern int snd_pcm_hw_params_set_channels(IntPtr pcm, IntPtr paramsPtr, uint val);
     [DllImport(Lib)] static extern int snd_pcm_hw_params_set_rate(IntPtr pcm, IntPtr paramsPtr, uint val, int dir);
+    [DllImport(Lib)] static extern int snd_pcm_hw_params_test_rate(IntPtr pcm, IntPtr paramsPtr, uint val, int dir);
     [DllImport(Lib)] static extern int snd_pcm_hw_params(IntPtr pcm, IntPtr paramsPtr);
 
     IntPtr _pcm;
@@ -58,6 +59,32 @@ internal sealed class AlsaDsdOutput : IDisposable
             return false;
         }
         catch { return false; }
+    }
+
+    public static int FindBestRate(string? deviceName, int desiredRate)
+    {
+        if (!OperatingSystem.IsLinux() || desiredRate <= 0) return desiredRate;
+        return FindBestRateLinux(deviceName, desiredRate);
+    }
+
+    [SupportedOSPlatform("linux")]
+    static int FindBestRateLinux(string? deviceName, int desiredRate)
+    {
+        IntPtr pcm = IntPtr.Zero, hw = IntPtr.Zero;
+        try
+        {
+            string alsaName = string.IsNullOrEmpty(deviceName) ? "default" : deviceName;
+            if (snd_pcm_open(out pcm, alsaName, SND_PCM_STREAM_PLAYBACK, 0) < 0 || pcm == IntPtr.Zero) return desiredRate;
+            if (snd_pcm_hw_params_malloc(out hw) < 0 || hw == IntPtr.Zero) return desiredRate;
+            if (snd_pcm_hw_params_any(pcm, hw) < 0) return desiredRate;
+            return DeviceOutput.RankRates(desiredRate, sr => snd_pcm_hw_params_test_rate(pcm, hw, (uint)sr, 0) == 0);
+        }
+        catch { return desiredRate; }
+        finally
+        {
+            if (hw != IntPtr.Zero) snd_pcm_hw_params_free(hw);
+            if (pcm != IntPtr.Zero) snd_pcm_close(pcm);
+        }
     }
 
     public void Open(string? deviceName, int dsdRate, Pipeline source)

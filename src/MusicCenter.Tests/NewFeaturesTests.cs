@@ -467,4 +467,19 @@ public class NewFeaturesTests
         var sp4 = SignalPath.Build(player, settings);
         Assert.Equal(SignalQuality.LowQuality, sp4.Quality);
     }
+
+    [Fact]
+    public void RankRatesSelectsExactThenSameFamilyThenCrossFamily()
+    {
+        // Exact match wins
+        Assert.Equal(96000, DeviceOutput.RankRates(96000, r => r is 48000 or 96000 or 192000));
+        // 192k on 96k-max DAC -> 96k (same 48k family, highest <= desired)
+        Assert.Equal(96000, DeviceOutput.RankRates(192000, r => r is 44100 or 48000 or 96000));
+        // 352.8k on 176.4k-max DAC -> 176.4k (same 44.1k family)
+        Assert.Equal(176400, DeviceOutput.RankRates(352800, r => r is 44100 or 48000 or 88200 or 96000 or 176400 or 192000));
+        // 44.1k on 48k/96k-only DAC -> 48k (cross-family lowest > desired since none <= 44.1k)
+        Assert.Equal(48000, DeviceOutput.RankRates(44100, r => r is 48000 or 96000));
+        // 88.2k on 48k/96k-only DAC -> 48k (highest <= 88.2k)
+        Assert.Equal(48000, DeviceOutput.RankRates(88200, r => r is 48000 or 96000));
+    }
 }

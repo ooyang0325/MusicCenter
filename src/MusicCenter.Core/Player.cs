@@ -33,6 +33,8 @@ public sealed class Player : IDisposable
     public string? ActiveDsdKind => Pipe.Current switch { { IsNativeDsd: true } => "DSD Native", { IsDop: true } => "DoP", _ => null };
     public bool DseeActive => Pipe.Current?.DseeActive == true;
     public Func<Track, DseeUltimatePipeline?>? DseeFactory { get; set; }
+    public Func<Track, int, DseeUltimatePipeline?>? DseeFactoryAtRate { get; set; }
+    DseeUltimatePipeline? CreateDseeAtRate(Track t, int rate) => DseeFactoryAtRate?.Invoke(t, rate) ?? DseeFactory?.Invoke(t);
     /// <summary>Optional continuation provider for "All Range" playback when the current queue finishes.</summary>
     public Func<Track?, IReadOnlyList<Track>?>? GetNextList { get; set; }
     public double Position => Loaded ? Pipe.Position : _resumeAt;
@@ -89,7 +91,20 @@ public sealed class Player : IDisposable
                 AudioSource? src = null;
                 try
                 {
-                    src = AudioSource.Open(t.Path, new Token(t, _session), AudioSource.MaxRate, DseeFactory?.Invoke(t), tr, t.BitDepth);
+                    var dsee = tr == DsdTransport.Pcm ? DseeFactory?.Invoke(t) : null;
+                    int? targetRate = null;
+                    if (tr == DsdTransport.Pcm)
+                    {
+                        var desired = dsee != null ? dsee.OutputRate : (t.Codec.StartsWith("DSD", StringComparison.OrdinalIgnoreCase) ? 176400 : (t.SampleRate > 0 ? Math.Min(t.SampleRate, AudioSource.MaxRate) : 0));
+                        if (desired > 0)
+                        {
+                            var best = _out.NegotiateRate(Device, desired, dsee != null ? 24 : (t.BitDepth > 0 ? t.BitDepth : 24));
+                            if (dsee != null && best != dsee.OutputRate)
+                                dsee = best is 48000 or 96000 or 192000 ? CreateDseeAtRate(t, best) : null;
+                            if (dsee == null && best != desired) targetRate = best;
+                        }
+                    }
+                    src = AudioSource.Open(t.Path, new Token(t, _session), AudioSource.MaxRate, dsee, tr, t.BitDepth, targetRate);
                     Pipe.Start(src, at); src = null;
                     _out.Open(Device, Pipe.Current!.Rate, Pipe);
                     _out.Start();
@@ -167,8 +182,8 @@ public sealed class Player : IDisposable
         Device = name;
         if (!Loaded) return;
         var was = Playing;
-        try { _out.Open(Device, Pipe.Current!.Rate, Pipe); if (was) _out.Start(); }
-        catch (Exception e) { Playing = false; Failed?.Invoke(Current!, e.Message); Changed?.Invoke(); }
+        Load(1, Position);
+        if (!was && Playing) { _out.Pause(); Playing = false; Changed?.Invoke(); }
     }
 
     public void SetOutputMode(AudioOutputMode mode)
@@ -178,9 +193,8 @@ public sealed class Player : IDisposable
         Device = null;
         if (!Loaded) return;
         var was = Playing;
-        if (Current?.Codec.StartsWith("DSD", StringComparison.OrdinalIgnoreCase) == true) { Load(1, Position); if (!was) { _out.Pause(); Playing = false; Changed?.Invoke(); } return; }
-        try { _out.Open(Device, Pipe.Current!.Rate, Pipe); if (was) _out.Start(); }
-        catch (Exception e) { Playing = false; Failed?.Invoke(Current!, e.Message); Changed?.Invoke(); }
+        Load(1, Position);
+        if (!was && Playing) { _out.Pause(); Playing = false; Changed?.Invoke(); }
     }
 
     public void SetDsdMode(DsdMode mode)

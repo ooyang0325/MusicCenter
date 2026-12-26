@@ -33,7 +33,7 @@ public sealed class AudioSource : IDisposable
     public bool DopIsS24 { get; set; }
     public object? Tag { get; init; }
 
-    AudioSource(string path, int maxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0)
+    AudioSource(string path, int maxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0, int? targetRate = null)
     {
         _path = path;
         if (dsdTransport != DsdTransport.Pcm && DsdStream.TryOpen(path) is { } dsd)
@@ -74,9 +74,17 @@ public sealed class AudioSource : IDisposable
         }
         else
         {
-            // The codec cannot resample. Halving (thirding, ...) is all that is needed to get under the limit.
-            var f = 1; while (NativeRate / f > maxRate || NativeRate % f != 0) f++;
-            Rate = NativeRate / f; if (f > 1) _down = new Decimator(f);
+            if (targetRate is { } tr && tr > 0 && tr != NativeRate)
+            {
+                if (NativeRate > tr && NativeRate % tr == 0) { _down = new Decimator(NativeRate / tr); Rate = tr; }
+                else { _sinc = new SincResampler(NativeRate, tr); Rate = tr; }
+            }
+            else
+            {
+                // The codec cannot resample. Halving (thirding, ...) is all that is needed to get under the limit.
+                var f = 1; while (NativeRate / f > maxRate || NativeRate % f != 0) f++;
+                Rate = NativeRate / f; if (f > 1) _down = new Decimator(f);
+            }
             BitDepth = bitDepth > 0 ? bitDepth : 24;
         }
         _raw = new float[4096 * _ch];
@@ -95,7 +103,7 @@ public sealed class AudioSource : IDisposable
         catch { s.Dispose(); throw; }
     }
 
-    public static AudioSource Open(string path, object? tag = null, int maxRate = MaxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0) => new(path, maxRate, dsee, dsdTransport, bitDepth) { Tag = tag };
+    public static AudioSource Open(string path, object? tag = null, int maxRate = MaxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0, int? targetRate = null) => new(path, maxRate, dsee, dsdTransport, bitDepth, targetRate) { Tag = tag };
 
     public int ReadNativeDsd(Span<byte> ch0, Span<byte> ch1) => _dsd?.ReadMsbBytes(ch0, ch1) ?? 0;
 
@@ -135,6 +143,7 @@ public sealed class AudioSource : IDisposable
             return bytes < 2 ? 0 : DsdStream.PackDopFloat(_dsdCh0.AsSpan(0, bytes & ~1), _dsdCh1.AsSpan(0, bytes & ~1), buffer, ref _dopMarker, DopIsS24);
         }
         if (_dsee != null) return ReadDsee(buffer);
+        if (_sinc != null) return _sinc.Read(buffer, ReadStereo) * 2;
         if (_down == null) return ReadStereo(buffer);
         if (_st.Length == 0) _st = new float[8192];
         while (true)

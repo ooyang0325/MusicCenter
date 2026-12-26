@@ -42,6 +42,7 @@ internal sealed class WasapiDopOutput : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DOpenPropStore(IntPtr t, int stgm, out IntPtr props);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DPropGetValue(IntPtr t, ref PROPERTYKEY key, out PROPVARIANT pv);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DInit(IntPtr t, int shareMode, uint flags, long bufDur, long period, IntPtr fmt, IntPtr sess);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DIsFormatSupported(IntPtr t, int shareMode, IntPtr fmt, IntPtr closestMatch);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBufSize(IntPtr t, out uint frames);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPadding(IntPtr t, out uint frames);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPeriod(IntPtr t, out long defPer, out long minPer);
@@ -166,6 +167,103 @@ internal sealed class WasapiDopOutput : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return null;
         return QuerySharedMixFormatWin(deviceName);
+    }
+
+    public static int FindBestExclusiveRate(string? deviceName, int desiredRate, int desiredBits)
+    {
+        if (!OperatingSystem.IsWindows() || desiredRate <= 0) return desiredRate;
+        return FindBestExclusiveRateWin(deviceName, desiredRate, desiredBits);
+    }
+
+    [SupportedOSPlatform("windows")]
+    static int FindBestExclusiveRateWin(string? deviceName, int desiredRate, int desiredBits)
+    {
+        try
+        {
+            CoInitializeEx(IntPtr.Zero, 0);
+            if (CoCreateInstance(ref CLSID_MMDeviceEnumerator, IntPtr.Zero, 1, ref IID_IMMDeviceEnumerator, out IntPtr enumPtr) < 0 || enumPtr == IntPtr.Zero)
+                return desiredRate;
+            IntPtr devPtr = IntPtr.Zero, clientPtr = IntPtr.Zero;
+            try
+            {
+                if (string.IsNullOrEmpty(deviceName))
+                {
+                    if (V<DGetDefaultEndpoint>(enumPtr, 4)(enumPtr, 0, 0, out devPtr) < 0 || devPtr == IntPtr.Zero) return desiredRate;
+                }
+                else
+                {
+                    V<DEnumEndpoints>(enumPtr, 3)(enumPtr, 0, 1, out IntPtr colPtr);
+                    if (colPtr != IntPtr.Zero)
+                    {
+                        try
+                        {
+                            V<DGetCount>(colPtr, 3)(colPtr, out uint cnt);
+                            for (uint i = 0; i < cnt; i++)
+                            {
+                                if (V<DItem>(colPtr, 4)(colPtr, i, out IntPtr cand) < 0 || cand == IntPtr.Zero) continue;
+                                var friendly = FriendlyName(cand);
+                                if (string.Equals(friendly, deviceName, StringComparison.OrdinalIgnoreCase) ||
+                                    (friendly != null && friendly.Contains(deviceName, StringComparison.OrdinalIgnoreCase)))
+                                { devPtr = cand; break; }
+                                Marshal.Release(cand);
+                            }
+                        }
+                        finally { Marshal.Release(colPtr); }
+                    }
+                    if (devPtr == IntPtr.Zero) V<DGetDefaultEndpoint>(enumPtr, 4)(enumPtr, 0, 0, out devPtr);
+                    if (devPtr == IntPtr.Zero) return desiredRate;
+                }
+                if (V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 23, IntPtr.Zero, out clientPtr) < 0 || clientPtr == IntPtr.Zero)
+                    return desiredRate;
+
+                var isSupp = V<DIsFormatSupported>(clientPtr, 7);
+                (ushort container, ushort valid)[] bitSpecs = desiredBits switch
+                {
+                    <= 16 => [(16, 16), (32, 24), (24, 24), (32, 32)],
+                    <= 24 => [(32, 24), (24, 24), (32, 32), (16, 16)],
+                    _ => [(32, 32), (32, 24), (24, 24), (16, 16)]
+                };
+
+                bool Supports(int sr)
+                {
+                    var ptr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEFORMATEXTENSIBLE>());
+                    try
+                    {
+                        foreach (var (container, valid) in bitSpecs)
+                        {
+                            var blockAlign = (ushort)(2 * (container / 8));
+                            var wf = new WAVEFORMATEXTENSIBLE
+                            {
+                                wFormatTag = 0xFFFE,
+                                nChannels = 2,
+                                nSamplesPerSec = (uint)sr,
+                                nAvgBytesPerSec = (uint)(sr * blockAlign),
+                                nBlockAlign = blockAlign,
+                                wBitsPerSample = container,
+                                cbSize = 22,
+                                wValidBitsPerSample = valid,
+                                dwChannelMask = 3,
+                                SubFormat = KSDATAFORMAT_SUBTYPE_PCM
+                            };
+                            Marshal.StructureToPtr(wf, ptr, false);
+                            // AUDCLNT_SHAREMODE_EXCLUSIVE = 1; S_OK = 0
+                            if (isSupp(clientPtr, 1, ptr, IntPtr.Zero) == 0) return true;
+                        }
+                        return false;
+                    }
+                    finally { Marshal.FreeHGlobal(ptr); }
+                }
+
+                return DeviceOutput.RankRates(desiredRate, Supports);
+            }
+            finally
+            {
+                if (clientPtr != IntPtr.Zero) Marshal.Release(clientPtr);
+                if (devPtr != IntPtr.Zero) Marshal.Release(devPtr);
+                Marshal.Release(enumPtr);
+            }
+        }
+        catch { return desiredRate; }
     }
 
     [SupportedOSPlatform("windows")]

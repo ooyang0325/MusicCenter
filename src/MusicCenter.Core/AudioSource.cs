@@ -249,8 +249,8 @@ public sealed class AudioSource : IDisposable
     {
         seconds = Math.Max(0, seconds);
         if (_dsd != null) { _dsd.Seek(seconds); _dopMarker = 0x05; return; }
-        _dseePos = _dseeLen = 0; _dseeEof = false; _dseeHasTail = false;
-        if (_dsee != null) { Array.Clear(_dseeRing); _dseeRingFrames = DseeCtx; _sinc?.Reset(); }
+        _dseePos = _dseeLen = 0; _dseeEof = false; _dseeHasTail = false; _sinc?.Reset();
+        if (_dsee != null) { Array.Clear(_dseeRing); _dseeRingFrames = DseeCtx; }
         if (seconds < 3)
         {
             _dec!.Dispose(); _stream!.Dispose(); (_stream, _dec, _) = OpenDecoder(_path); _down?.Reset();

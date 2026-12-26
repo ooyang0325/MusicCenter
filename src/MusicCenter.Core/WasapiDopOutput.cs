@@ -116,55 +116,64 @@ internal sealed class WasapiDopOutput : IDisposable
             ResolvedDeviceName = FriendlyName(devPtr) ?? deviceName ?? "Default Audio Device";
             hr = V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 1, IntPtr.Zero, out _client);
             if (hr < 0 || _client == IntPtr.Zero) throw new InvalidOperationException($"IAudioClient Activate failed (0x{hr:X8}).");
+
+            V<DGetPeriod>(_client, 9)(_client, out long defPer, out _);
+            long bufDur = Math.Max(defPer * 3, 300_000); // >= 30 ms
+
+            (int bits, int valid)[] candidates = dop
+                ? [(32, 24), (32, 32), (24, 24)]
+                : desiredBits switch
+                {
+                    <= 16 => [(16, 16), (32, 24), (24, 24), (32, 32)],
+                    <= 24 => [(32, 24), (24, 24), (32, 32), (16, 16)],
+                    _ => [(32, 32), (32, 24), (24, 24), (16, 16)]
+                };
+            int initHr = -1;
+            const int AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED = unchecked((int)0x88890019);
+            IntPtr wfxPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEFORMATEXTENSIBLE>());
+            try
+            {
+                foreach (var (bits, valid) in candidates)
+                {
+                    ushort align = (ushort)(2 * (bits / 8));
+                    var wfx = new WAVEFORMATEXTENSIBLE
+                    {
+                        wFormatTag = 0xFFFE,
+                        nChannels = 2,
+                        nSamplesPerSec = (uint)rate,
+                        nAvgBytesPerSec = (uint)rate * align,
+                        nBlockAlign = align,
+                        wBitsPerSample = (ushort)bits,
+                        cbSize = 22,
+                        wValidBitsPerSample = (ushort)valid,
+                        dwChannelMask = 3,
+                        SubFormat = KSDATAFORMAT_SUBTYPE_PCM,
+                    };
+                    Marshal.StructureToPtr(wfx, wfxPtr, false);
+                    initHr = V<DInit>(_client, 3)(_client, 1 /* AUDCLNT_SHAREMODE_EXCLUSIVE */, 0, bufDur, 0, wfxPtr, IntPtr.Zero);
+                    if (initHr == AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED)
+                    {
+                        V<DGetBufSize>(_client, 4)(_client, out uint alignedFrames);
+                        long alignedDur = (long)(10_000_000.0 * alignedFrames / rate + 0.5);
+                        Marshal.Release(_client); _client = IntPtr.Zero;
+                        if (V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 1, IntPtr.Zero, out _client) >= 0 && _client != IntPtr.Zero)
+                            initHr = V<DInit>(_client, 3)(_client, 1, 0, alignedDur, 0, wfxPtr, IntPtr.Zero);
+                    }
+                    if (initHr >= 0) { _bitsPerSample = bits; _validBits = valid; break; }
+                }
+            }
+            finally { Marshal.FreeHGlobal(wfxPtr); }
+
+            if (initHr < 0)
+            {
+                Close();
+                throw new InvalidOperationException($"WASAPI Exclusive {(dop ? "DoP" : "PCM")} init failed at {rate} Hz (0x{initHr:X8}).");
+            }
         }
         finally
         {
             if (devPtr != IntPtr.Zero) Marshal.Release(devPtr);
             Marshal.Release(enumPtr);
-        }
-
-        V<DGetPeriod>(_client, 9)(_client, out long defPer, out _);
-        long bufDur = Math.Max(defPer * 3, 300_000); // >= 30 ms
-
-        (int bits, int valid)[] candidates = dop
-            ? [(32, 24), (32, 32), (24, 24)]
-            : desiredBits switch
-            {
-                <= 16 => [(16, 16), (32, 24), (24, 24), (32, 32)],
-                <= 24 => [(32, 24), (24, 24), (32, 32), (16, 16)],
-                _ => [(32, 32), (32, 24), (24, 24), (16, 16)]
-            };
-        int initHr = -1;
-        IntPtr wfxPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEFORMATEXTENSIBLE>());
-        try
-        {
-            foreach (var (bits, valid) in candidates)
-            {
-                ushort align = (ushort)(2 * (bits / 8));
-                var wfx = new WAVEFORMATEXTENSIBLE
-                {
-                    wFormatTag = 0xFFFE,
-                    nChannels = 2,
-                    nSamplesPerSec = (uint)rate,
-                    nAvgBytesPerSec = (uint)rate * align,
-                    nBlockAlign = align,
-                    wBitsPerSample = (ushort)bits,
-                    cbSize = 22,
-                    wValidBitsPerSample = (ushort)valid,
-                    dwChannelMask = 3,
-                    SubFormat = KSDATAFORMAT_SUBTYPE_PCM,
-                };
-                Marshal.StructureToPtr(wfx, wfxPtr, false);
-                initHr = V<DInit>(_client, 3)(_client, 1 /* AUDCLNT_SHAREMODE_EXCLUSIVE */, 0, bufDur, 0, wfxPtr, IntPtr.Zero);
-                if (initHr >= 0) { _bitsPerSample = bits; _validBits = valid; break; }
-            }
-        }
-        finally { Marshal.FreeHGlobal(wfxPtr); }
-
-        if (initHr < 0)
-        {
-            Close();
-            throw new InvalidOperationException($"WASAPI Exclusive {(dop ? "DoP" : "PCM")} init failed at {rate} Hz (0x{initHr:X8}).");
         }
 
         V<DGetBufSize>(_client, 4)(_client, out _bufFrames);

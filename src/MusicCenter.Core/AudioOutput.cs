@@ -54,14 +54,20 @@ public sealed class DeviceOutput : IAudioOutput
         return new MiniAudioEngine();
     }
 
-    public int NegotiateRate(string? device, int desiredRate, int bitDepth) => _mode switch
+    public int NegotiateRate(string? device, int desiredRate, int bitDepth)
     {
-        AudioOutputMode.Asio when OperatingSystem.IsWindows() => AsioOutput.FindBestRate(device, desiredRate),
-        AudioOutputMode.Exclusive when OperatingSystem.IsWindows() => WasapiDopOutput.FindBestExclusiveRate(device, desiredRate, bitDepth),
-        AudioOutputMode.Exclusive when OperatingSystem.IsMacOS() => CoreAudioDopOutput.FindBestRate(device, desiredRate),
-        AudioOutputMode.Exclusive when OperatingSystem.IsLinux() => AlsaDsdOutput.FindBestRate(device, desiredRate),
-        _ => desiredRate,
-    };
+        // Release any active Exclusive / ASIO / ALSA handle first; otherwise IsFormatSupported(EXCLUSIVE)
+        // or single-client ASIO/ALSA drivers fail with AUDCLNT_E_DEVICE_IN_USE / EBUSY on track switch!
+        if (_wasapiDop != null || _asio != null || _alsaDsd != null || _coreAudioDop != null) Close();
+        return _mode switch
+        {
+            AudioOutputMode.Asio when OperatingSystem.IsWindows() => AsioOutput.FindBestRate(device, desiredRate),
+            AudioOutputMode.Exclusive when OperatingSystem.IsWindows() => WasapiDopOutput.FindBestExclusiveRate(device, desiredRate, bitDepth),
+            AudioOutputMode.Exclusive when OperatingSystem.IsMacOS() => CoreAudioDopOutput.FindBestRate(device, desiredRate),
+            AudioOutputMode.Exclusive when OperatingSystem.IsLinux() => AlsaDsdOutput.FindBestRate(device, desiredRate),
+            _ => desiredRate,
+        };
+    }
 
     /// <summary>Pick the best DAC-supported sample rate: exact native -> same clock family -> cross-family.</summary>
     internal static int RankRates(int desiredRate, Func<int, bool> supports)

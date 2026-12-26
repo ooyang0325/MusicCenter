@@ -482,4 +482,120 @@ public class NewFeaturesTests
         // 88.2k on 48k/96k-only DAC -> 48k (highest <= 88.2k)
         Assert.Equal(48000, DeviceOutput.RankRates(88200, r => r is 48000 or 96000));
     }
+
+    static void WriteTestWav(string path, int rate, int bits, bool isFloat = false, double seconds = 0.25)
+    {
+        int ch = 2;
+        int frames = Math.Max(64, (int)(rate * seconds));
+        int bytesPerSample = bits / 8;
+        int dataBytes = frames * ch * bytesPerSample;
+        using var bw = new BinaryWriter(File.Create(path));
+        bw.Write("RIFF"u8); bw.Write(36 + dataBytes); bw.Write("WAVE"u8);
+        bw.Write("fmt "u8); bw.Write(16);
+        bw.Write((ushort)(isFloat ? 3 : 1)); // IEEE float = 3, PCM = 1
+        bw.Write((ushort)ch);
+        bw.Write(rate);
+        bw.Write(rate * ch * bytesPerSample);
+        bw.Write((ushort)(ch * bytesPerSample));
+        bw.Write((ushort)bits);
+        bw.Write("data"u8); bw.Write(dataBytes);
+        for (int i = 0; i < frames; i++)
+        {
+            double s = Math.Sin(2.0 * Math.PI * 440.0 * i / rate) * 0.2;
+            for (int c = 0; c < ch; c++)
+            {
+                if (isFloat) bw.Write((float)s);
+                else if (bits == 8) bw.Write((byte)Math.Clamp((int)(s * 127 + 128), 0, 255));
+                else if (bits == 16) bw.Write((short)(s * 32767));
+                else if (bits == 24) { int v = (int)(s * 8388607); bw.Write((byte)v); bw.Write((byte)(v >> 8)); bw.Write((byte)(v >> 16)); }
+                else if (bits == 32) bw.Write((int)(s * 2147483647.0));
+            }
+        }
+    }
+
+    [Fact]
+    public void UncommonAndCommonBitRateMatrixSwitchesCleanly()
+    {
+        using var d = new Temp();
+        var cases = new (int Rate, int Bits, bool IsFloat)[]
+        {
+            (8000, 8, false),
+            (11025, 16, false),
+            (16000, 16, false),
+            (22050, 24, false),
+            (32000, 16, false),
+            (44100, 16, false),
+            (44100, 24, false),
+            (48000, 16, false),
+            (48000, 24, false),
+            (48000, 32, false),
+            (48000, 32, true),
+            (64000, 24, false),
+            (88200, 24, false),
+            (96000, 24, false),
+            (96000, 32, false),
+            (128000, 24, false),
+            (176400, 24, false),
+            (192000, 24, false),
+            (192000, 32, false),
+            (352800, 24, false),
+            (384000, 32, false),
+        };
+
+        var covers = new CoverCache(d["c"]);
+        var tracks = new List<Track>();
+        foreach (var (rate, bits, flt) in cases)
+        {
+            var p = d[$"t_{rate}_{bits}_{(flt ? "f" : "i")}.wav"];
+            WriteTestWav(p, rate, bits, flt);
+            var t = Tags.Read(p, covers);
+            Assert.NotNull(t);
+            tracks.Add(t!);
+        }
+
+        // Verify AudioSource + SincResampler / Decimator cleanly resample every rate/bit combo to a 48 kHz-only Exclusive DAC
+        foreach (var t in tracks)
+        {
+            var negotiated = DeviceOutput.RankRates(Math.Min(t.SampleRate, AudioSource.MaxRate), r => r == 48000);
+            Assert.Equal(48000, negotiated);
+            using var src = AudioSource.Open(t.Path, null, AudioSource.MaxRate, null, DsdTransport.Pcm, t.BitDepth, negotiated);
+            Assert.Equal(48000, src.Rate);
+            var buf = new float[4096];
+            int got = src.Read(buf);
+            Assert.True(got > 0, $"Failed to read resampled PCM for {t.SampleRate}Hz/{t.BitDepth}bit");
+            // Verify Seek resets resampler cleanly and continues producing samples
+            src.Seek(0.05);
+            int afterSeek = src.Read(buf);
+            Assert.True(afterSeek > 0, $"Failed after Seek for {t.SampleRate}Hz/{t.BitDepth}bit");
+        }
+
+        // If running on a Windows machine with a real audio playback device, switch through all 21 tracks live in WASAPI Exclusive!
+        if (OperatingSystem.IsWindows())
+        {
+            using var devOut = new DeviceOutput { Mode = AudioOutputMode.Exclusive };
+            var devs = devOut.Devices();
+            if (devs.Count > 0)
+            {
+                var speaker = devs.FirstOrDefault(x => x.Name.Contains("Speaker", StringComparison.OrdinalIgnoreCase)).Name ?? devs[0].Name;
+                string? failedMsg = null;
+                using var player = new Player(devOut, a => a());
+                player.SetDevice(speaker);
+                player.Failed += (tr, err) => failedMsg = $"{tr.SampleRate}Hz/{tr.BitDepth}bit: {err}";
+                var settings = new Settings { OutputMode = "exclusive" };
+                player.Play(tracks, 0, true);
+                for (int i = 0; i < tracks.Count; i++)
+                {
+                    if (i > 0) player.JumpTo(i);
+                    Thread.Sleep(35);
+                    Assert.Null(failedMsg);
+                    Assert.True(player.Loaded && player.Playing, $"Track {i} ({tracks[i].SampleRate}Hz/{tracks[i].BitDepth}bit) failed to play on {speaker}");
+                    var sp = SignalPath.Build(player, settings);
+                    Assert.NotEmpty(sp.Stages);
+                    Assert.NotNull(player.OutputTelemetry);
+                    Assert.Equal(player.Pipe.Current!.Rate, player.OutputTelemetry!.SampleRate);
+                }
+                player.Stop();
+            }
+        }
+    }
 }

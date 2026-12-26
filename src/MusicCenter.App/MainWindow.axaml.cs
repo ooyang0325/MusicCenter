@@ -37,7 +37,7 @@ public partial class MainWindow : Window
         Tracks.DoubleTapped += (_, e) => { if (RowOf(e.Source) is { } r) PlayRow(r); };
         Tracks.ContextRequested += OnTrackMenu; Tracks.KeyDown += OnTrackKey;
         foreach (var b in Heads.Children.OfType<Button>()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
-        BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (_tiles.Count > 0) PlayTracks(AllShown(), 0); };
+        BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (AllShown() is { Count: > 0 } all) { if (Player.Shuffle) SetShuffle(false); PlayTracks(all, 0); } };
         BShuffleAll.Click += (_, _) => { var l = AllShown(); if (l.Count == 0) return; if (!Player.Shuffle) SetShuffle(true); PlayTracks(l, Random.Shared.Next(l.Count)); };
         BMore.Click += (_, _) => { if (_page.Kind == "device") { _manual.Remove(_page.Arg); PollDevices(); Go(new("songs")); } else if (_page.Kind == "album") Lookup(_rows.Select(r => r.T).ToList()); };
         HeadSub.PointerPressed += (_, _) => { if (_headArtist != null) Go(new("artist", _headArtist)); };
@@ -115,7 +115,7 @@ public partial class MainWindow : Window
         if (_page.Kind != "search") _back.Push(_page); Show(new Page("search", q), true);
     }
 
-    IReadOnlyList<Track> AllShown() => _rows.Count > 0 ? _rows.Select(r => r.T).ToList() : _page.Kind == "albums" ? Lib.Albums.SelectMany(a => a.Tracks).ToList() : _page.Kind == "artists" ? Lib.Artists.SelectMany(a => a.Tracks).Distinct().ToList() : [];
+    IReadOnlyList<Track> AllShown() => _rows.Count > 0 ? _rows.Select(r => r.T).ToList() : _page.Kind == "albums" ? Lib.Albums.SelectMany(a => a.Tracks).ToList() : _page.Kind == "artists" ? Lib.Artists.SelectMany(a => a.Tracks).Distinct().ToList() : _page.Kind == "artist" ? (Lib.Artists.FirstOrDefault(a => a.Name == _page.Arg)?.Tracks ?? []) : [];
     static string AlbumArtist(Album a) => a.IsCompilation ? L.T("various") : a.Artist == "" ? L.T("unknownartist") : a.Artist;
     static string Or(string s, string k) => s == "" ? L.T(k) : s;
     static string Info(IReadOnlyList<Track> l) => l.Count == 0 ? L.F("nsongs", 0) : $"{L.F("nsongs", l.Count)} · {Fmt.Time(l.Sum(t => t.Duration))} · {Fmt.Size(l.Sum(t => t.Size))}";
@@ -147,7 +147,11 @@ public partial class MainWindow : Window
                 break;
             case "artist":
                 if (Lib.Artists.FirstOrDefault(a => a.Name == p.Arg) is not { } ar) { Leave("artists"); return; }
-                tracks = ar.Tracks; title = Or(ar.Name, "unknownartist"); sub = L.F("nalbums", ar.Albums.Count); cover = ar.Cover; showCover = true; break;
+                title = Or(ar.Name, "unknownartist"); sub = L.F("nalbums", ar.Albums.Count); info = Info(ar.Tracks); cover = ar.Cover; showCover = true;
+                ViewToggle.IsVisible = true; BViewGrid.Classes.Set("on", !Lib.Settings.AlbumListView); BViewList.Classes.Set("on", Lib.Settings.AlbumListView);
+                if (Lib.Settings.AlbumListView) { albumList = true; }
+                else { tiles = true; _tiles = ar.Albums.Select(a => new Tile { Title = Or(a.Title, "unknownalbum"), Sub = (a.Year > 0 ? $"{a.Year} · " : "") + L.F("nsongs", a.Tracks.Count), Cover = a.Cover, Target = new("album", a.Key) }).ToList(); }
+                break;
             case "playlist":
                 if (Lib.Playlists.FirstOrDefault(x => x.Id == p.Arg) is not { } pl) { Leave("songs"); return; }
                 tracks = Lib.TracksOf(pl); title = pl.Title; cover = tracks.FirstOrDefault(t => t.Cover != null)?.Cover; showCover = tracks.Count > 0; break;
@@ -175,9 +179,10 @@ public partial class MainWindow : Window
         foreach (var b in Heads.Children.OfType<Button>()) b.Content = L.T((string)b.Tag!) + ((string)b.Tag! == _sort ? _desc ? " ▾" : " ▴" : "");
         var cur = Player.Current; var useNo = p.Kind == "album" && _sort == null;
         _rows = tiles || albumList ? [] : new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, useNo && t.TrackNo > 0 ? t.TrackNo : i + 1, _ => Lib.MarkDirty()) { IsCurrent = t == cur }));
-        HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadSub.Cursor = _headArtist != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Source = cover;
+        HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadSub.Cursor = _headArtist != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Radius = p.Kind == "artist" ? 200 : 10; HeadCover.Source = cover;
         BBack.IsVisible = _back.Count > 0; TrackPane.IsVisible = !tiles && !albumList; Tiles.IsVisible = tiles; AlbumList.IsVisible = albumList;
-        AlbumList.ItemsSource = albumList ? Lib.Albums.Select((a, i) => new AlbumRow(a, i + 1)).ToList() : null;
+        var albumItems = albumList ? (p.Kind == "artist" ? Lib.Artists.FirstOrDefault(a => a.Name == p.Arg)?.Albums : Lib.Albums) : null;
+        AlbumList.ItemsSource = albumItems?.Select((a, i) => new AlbumRow(a, i + 1)).ToList();
         var off = Tracks.Scroll?.Offset;
         if (scrollTop) { Tracks.ItemsSource = null; if (Tracks.Scroll != null) Tracks.Scroll.Offset = default; }
         Tracks.ItemsSource = _rows; _tileWidth = 0; LayoutTiles();
@@ -186,7 +191,7 @@ public partial class MainWindow : Window
             Dispatcher.UIThread.Post(() => { if (Tracks.Scroll != null) Tracks.Scroll.Offset = default; }, DispatcherPriority.Loaded);
         }
         else { foreach (var r in _rows) if (selected!.Contains(r.T.Id)) Tracks.SelectedItems!.Add(r); if (off is { } o) Dispatcher.UIThread.Post(() => { if (Tracks.Scroll != null) Tracks.Scroll.Offset = o; }, DispatcherPriority.Loaded); }
-        var empty = tiles ? _tiles.Count == 0 : albumList ? Lib.Albums.Count == 0 : _rows.Count == 0;
+        var empty = tiles ? _tiles.Count == 0 : albumList ? (albumItems?.Count ?? 0) == 0 : _rows.Count == 0;
         Empty.IsVisible = empty; if (empty) { TrackPane.IsVisible = false; AlbumList.IsVisible = false; }
         BPlayAll.IsVisible = BShuffleAll.IsVisible = !empty; EmptyText.Text = Lib.Tracks.Count == 0 && p.Kind != "device" ? L.T("empty") : L.T("emptylist"); BEmptyImport.IsVisible = Lib.Tracks.Count == 0 && p.Kind != "device";
         if (animate)

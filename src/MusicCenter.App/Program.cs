@@ -26,7 +26,8 @@ public static class Program
         .With(new Win32PlatformOptions
         {
             RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Wgl, Win32RenderingMode.Software],
-            CompositionMode = [Win32CompositionMode.LowLatencyDxgiSwapChain, Win32CompositionMode.WinUIComposition, Win32CompositionMode.DirectComposition]
+            CompositionMode = [Win32CompositionMode.LowLatencyDxgiSwapChain, Win32CompositionMode.WinUIComposition, Win32CompositionMode.DirectComposition],
+            OverlayPopups = true
         })
         .With(new SkiaOptions { MaxGpuResourceSizeBytes = 256 * 1024 * 1024 })
         .With(new FontManagerOptions { FontFallbacks = Fallbacks() })

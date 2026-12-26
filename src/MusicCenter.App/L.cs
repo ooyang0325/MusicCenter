@@ -18,7 +18,7 @@ public static class L
         ["manage"] = ["傳輸和管理", "Transfer & Manage", "転送と管理"], ["library"] = ["我的音樂庫", "My Library", "マイライブラリー"], ["import"] = ["匯入", "Import", "取り込み"],
         ["new"] = ["新增加的", "Newly Added", "最近追加した曲"], ["songs"] = ["歌曲", "Songs", "曲"], ["albums"] = ["專輯", "Albums", "アルバム"], ["artists"] = ["演出者", "Artists", "アーティスト"],
         ["frequent"] = ["經常播放", "Frequently Played", "よく聴く曲"], ["recent"] = ["最近播放", "Recently Played", "最近再生した曲"], ["playlists"] = ["播放清單", "Playlists", "プレイリスト"],
-        ["nodevice"] = ["連接 Walkman 或選擇資料夾…", "Connect a Walkman or pick a folder…", "ウォークマンを接続、またはフォルダーを選択…"], ["cd"] = ["音樂 CD", "Audio CD", "音楽CD"],
+        ["nodevice"] = ["選擇裝置資料夾…", "Add Device Folder…", "機器フォルダーを選択…"], ["cd"] = ["音樂 CD", "Audio CD", "音楽CD"],
         ["search"] = ["搜尋", "Search", "検索"], ["results"] = ["「{0}」的搜尋結果", "Results for “{0}”", "「{0}」の検索結果"],
         ["title"] = ["標題", "Title", "タイトル"], ["artist"] = ["演出者", "Artist", "アーティスト"], ["album"] = ["專輯", "Album", "アルバム"], ["albumartist"] = ["專輯演出者", "Album Artist", "アルバムアーティスト"],
         ["genre"] = ["類型", "Genre", "ジャンル"], ["composer"] = ["作曲者", "Composer", "作曲者"], ["year"] = ["發行年份", "Year", "リリース年"], ["trackno"] = ["歌曲編號", "Track Number", "トラック番号"], ["discno"] = ["碟片編號", "Disc Number", "ディスク番号"],

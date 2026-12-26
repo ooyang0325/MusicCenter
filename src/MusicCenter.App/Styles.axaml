@@ -61,8 +61,8 @@
   <Style Selector="ListBox.tracks ListBoxItem /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="CornerRadius" Value="8" /></Style>
   <Style Selector="ListBox.nav ListBoxItem"><Setter Property="Padding" Value="12,5" /><Setter Property="Margin" Value="8,3,12,3" /><Setter Property="Height" Value="{DynamicResource NavRowH}" /><Setter Property="CornerRadius" Value="6" /><Setter Property="ClipToBounds" Value="True" /><Setter Property="a:Squircle.ClipRadius" Value="6" /></Style>
   <Style Selector="ListBox.nav ListBoxItem /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="CornerRadius" Value="6" /><Setter Property="Transitions"><Transitions><BrushTransition Property="Background" Duration="0:0:0.18" /></Transitions></Setter></Style>
-  <Style Selector="ListBox.nav ListBoxItem StackPanel"><Setter Property="RenderTransform" Value="translateX(0px)" /><Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></Setter></Style>
-  <Style Selector="ListBox.nav ListBoxItem:selected StackPanel"><Setter Property="RenderTransform" Value="translateX(3px)" /></Style>
+  <Style Selector="ListBox.nav ListBoxItem Grid"><Setter Property="RenderTransform" Value="translateX(0px)" /><Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></Setter></Style>
+  <Style Selector="ListBox.nav ListBoxItem:selected Grid"><Setter Property="RenderTransform" Value="translateX(3px)" /></Style>
   <Style Selector="ListBox.nav ListBoxItem:selected TextBlock"><Setter Property="FontWeight" Value="Bold" /></Style>
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{DynamicResource Sel}" /><Setter Property="Foreground" Value="{DynamicResource Fg}" /></Style>

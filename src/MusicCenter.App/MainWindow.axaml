@@ -48,7 +48,7 @@
           <ListBox.ItemTemplate><DataTemplate x:DataType="a:NavItem">
             <Panel>
               <TextBlock Text="{Binding Text}" Classes="sec" FontSize="{DynamicResource FsSm}" FontWeight="SemiBold" IsVisible="{Binding IsHeader}" VerticalAlignment="Bottom" Margin="0,10,0,4" />
-              <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsHeader}" VerticalAlignment="Center"><PathIcon Data="{Binding Icon}" Foreground="{DynamicResource AccentText}" /><TextBlock Text="{Binding Text}" FontSize="{DynamicResource FsNav}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="164" /></StackPanel>
+              <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !IsHeader}" VerticalAlignment="Center" ToolTip.Tip="{Binding Text}"><PathIcon Data="{Binding Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,12,0" /><TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="{DynamicResource FsNav}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" /></Grid>
             </Panel>
           </DataTemplate></ListBox.ItemTemplate>
         </ListBox>

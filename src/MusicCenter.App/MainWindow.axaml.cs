@@ -14,7 +14,7 @@ namespace MusicCenter.App;
 
 public partial class MainWindow : Window
 {
-    internal readonly Library Lib; internal readonly Player Player;
+    internal readonly Library Lib; internal readonly Player Player; internal readonly SongColumnsModel SongCols = new();
     readonly ObservableCollection<NavItem> _nav = []; readonly Stack<Page> _back = [];
     Page _page = new("songs"); ObservableCollection<TrackRow> _rows = []; ObservableCollection<object> _listItems = []; string? _sort; bool _desc; NavItem? _navSel; string? _headArtist;
     readonly List<Device> _devices = []; readonly List<string> _manual = []; readonly Dictionary<string, List<Track>> _deviceTracks = [];
@@ -36,7 +36,10 @@ public partial class MainWindow : Window
         Nav.SelectionChanged += (_, _) => OnNav(); Nav.ContextRequested += OnNavMenu;
         Tracks.DoubleTapped += (_, e) => { if (RowOf(e.Source) is { } r) PlayRow(r); };
         Tracks.ContextRequested += OnTrackMenu; Tracks.KeyDown += OnTrackKey;
-        foreach (var b in Heads.Children.OfType<Button>()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
+        SongCols.Load(Lib.Settings); Heads.DataContext = SongCols;
+        Heads.ContextRequested += OnHeadMenu;
+        foreach (var b in HeadButtons()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
+        Tracks.TemplateApplied += (_, _) => { if (Tracks.Scroll is ScrollViewer sv) sv.ScrollChanged += (_, _) => HeadScroll.Offset = new Vector(sv.Offset.X, 0); };
         BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (AllShown() is { Count: > 0 } all) { if (Player.Shuffle) SetShuffle(false); PlayTracks(all, 0); } };
         BShuffleAll.Click += (_, _) => { var l = AllShown(); if (l.Count == 0) return; if (!Player.Shuffle) SetShuffle(true); PlayTracks(l, Random.Shared.Next(l.Count)); };
         BMore.Click += (_, _) => { if (_page.Kind == "device") { _manual.Remove(_page.Arg); PollDevices(); Go(new("songs")); } else if (_page.Kind == "album") Lookup(_rows.Select(r => r.T).ToList()); };
@@ -188,13 +191,15 @@ public partial class MainWindow : Window
             IOrderedEnumerable<Track> By<TK>(Func<Track, TK> k, IComparer<TK>? cmp = null) => _desc ? tracks.OrderByDescending(k, cmp) : tracks.OrderBy(k, cmp);
             tracks = (_sort switch
             {
-                "title" => By(t => t.DisplayTitle, c), "artist" => By(t => t.Artist, c).ThenBy(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo), "album" => By(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
-                "rating" => By(t => t.Rating), "format" => By(t => Fmt.Format(t), c), _ => By(t => t.Duration)
+                "title" => By(t => t.DisplayTitle, c), "hr" => By(t => t.IsHiRes ? 1 : 0),
+                "artist" => By(t => t.Artist, c).ThenBy(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo), "album" => By(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
+                "rating" => By(t => t.Rating), "format" => By(t => Fmt.Format(t), c), "size" => By(t => t.Size),
+                "genre" => By(t => t.Genre, c), "year" => By(t => t.Year), "plays" => By(t => t.PlayCount), _ => By(t => t.Duration)
             }).ToList();
         }
-        foreach (var b in Heads.Children.OfType<Button>()) b.Content = L.T((string)b.Tag!) + ((string)b.Tag! == _sort ? _desc ? " ▾" : " ▴" : "");
+        foreach (var b in HeadButtons()) b.Content = L.T((string)b.Tag!) + ((string)b.Tag! == _sort ? _desc ? " ▾" : " ▴" : "");
         var cur = Player.Current; var useNo = p.Kind == "album" && _sort == null;
-        _rows = tiles || albumList ? [] : new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, useNo && t.TrackNo > 0 ? t.TrackNo : i + 1, _ => Lib.MarkDirty()) { IsCurrent = t == cur }));
+        _rows = tiles || albumList ? [] : new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, useNo && t.TrackNo > 0 ? t.TrackNo : i + 1, _ => Lib.MarkDirty(), SongCols) { IsCurrent = t == cur }));
         HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadSub.Cursor = _headArtist != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Radius = p.Kind == "artist" ? 200 : 10; HeadCover.Source = cover;
         BBack.IsVisible = _back.Count > 0 && p.Kind is "album" or "artist" or "search"; TrackPane.IsVisible = !tiles && !albumList; Tiles.IsVisible = tiles; AlbumList.IsVisible = albumList;
         _listItems = [];
@@ -252,6 +257,26 @@ public partial class MainWindow : Window
     {
         e.Handled = true;
         if ((s as Control)?.DataContext is Tile t && t.Tracks.Count > 0) PlayTracks(t.Tracks, 0);
+    }
+    IEnumerable<Button> HeadButtons() => Heads.Children.OfType<DockPanel>().SelectMany(d => d.Children.OfType<Button>());
+    void OnColResize(object? s, VectorEventArgs e) { if ((s as Control)?.Tag is string k) SongCols.AdjustWidth(k, e.Vector.X); }
+    void OnColResizeDone(object? s, VectorEventArgs e) { SongCols.Save(Lib.Settings); Lib.MarkDirty(); }
+    void OnHeadMenu(object? s, ContextRequestedEventArgs e)
+    {
+        var m = new MenuFlyout();
+        foreach (var k in SongColumnsModel.AllOptional)
+        {
+            var col = k;
+            var item = new MenuItem { Header = L.T(col), ToggleType = MenuItemToggleType.CheckBox, IsChecked = SongCols.IsVisible(col) };
+            item.Click += (_, _) => { SongCols.SetVisible(col, !SongCols.IsVisible(col)); SongCols.Save(Lib.Settings); Lib.MarkDirty(); };
+            m.Items.Add(item);
+        }
+        m.Items.Add(new Separator());
+        var reset = new MenuItem { Header = L.T("resetwidths") };
+        reset.Click += (_, _) => { SongCols.ResetWidths(); SongCols.Save(Lib.Settings); Lib.MarkDirty(); };
+        m.Items.Add(reset);
+        m.ShowAt(Heads, true);
+        e.Handled = true;
     }
     void SetListView(bool list)
     {
@@ -340,7 +365,7 @@ public partial class MainWindow : Window
                 if (_sort != null || _rows.Count == 0) { Show(_page, false); return; }
                 var cur = Player.Current;
                 for (var i = 0; i < batch.Count; i++)
-                    _rows.Add(new TrackRow(batch[i], startIdx + i + 1, _ => Lib.MarkDirty()) { IsCurrent = batch[i] == cur });
+                    _rows.Add(new TrackRow(batch[i], startIdx + i + 1, _ => Lib.MarkDirty(), SongCols) { IsCurrent = batch[i] == cur });
                 HeadInfo.Text = $"{Info(list)} · {L.T("reading")}";
             }), cachePath, cts.Token), cts.Token);
         }

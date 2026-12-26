@@ -256,8 +256,21 @@ public static partial class Dialogs
         var dfr = new DockPanel(); DockPanel.SetDock(dbr, Dock.Right); dbr.Margin = new Thickness(8, 0, 0, 0); dfr.Children.AddRange([dbr, dw]);
         pb.Children.Add(Row("dseeweights", dfr)); pb.Children.Add(dseeInfo);
 
+        var colsPanel = new StackPanel { Spacing = 10 };
+        colsPanel.Children.Add(new TextBlock { Text = L.T("songcolumns"), FontWeight = FontWeight.SemiBold });
+        var colGrid = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var k in SongColumnsModel.AllOptional)
+        {
+            var col = k;
+            var cb = new CheckBox { Content = L.T(col), IsChecked = owner.SongCols.IsVisible(col), Width = 180, Margin = new Thickness(0, 4) };
+            cb.IsCheckedChanged += (_, _) => { owner.SongCols.SetVisible(col, cb.IsChecked == true); owner.SongCols.Save(s); owner.Lib.MarkDirty(); };
+            colGrid.Children.Add(cb);
+        }
+        colsPanel.Children.Add(colGrid);
+        colsPanel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { Btn(L.T("resetwidths"), () => { owner.SongCols.ResetWidths(); owner.SongCols.Save(s); owner.Lib.MarkDirty(); }) } });
+
         static TabItem Tab(string k, Control c) => new() { Header = L.T(k), FontSize = 16, Content = new Border { Padding = new Thickness(0, 14, 0, 0), MinHeight = 430, Child = c } };
-        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("playback", pb), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
+        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
         w = Win(L.T("settings"), 680, new StackPanel { Children = { tabs, Bar(Btn(L.T("close"), () => w.Close(), true)) } }); await w.ShowDialog(owner); _ = owner.Auto();
     }
 

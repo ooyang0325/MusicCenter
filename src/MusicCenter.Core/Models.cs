@@ -108,6 +108,8 @@ public sealed class Settings
     public string LastView { get; set; } = "songs";
     public bool AlbumListView { get; set; }
     public bool ArtistListView { get; set; }
+    public List<string> SongColumns { get; set; } = [];
+    public Dictionary<string, double> SongColumnWidths { get; set; } = [];
     public List<string> Queue { get; set; } = [];
     public int QueueIndex { get; set; } = -1;
     /// <summary>Look up and analyse new songs in the background. Off until the user turns it on.</summary>

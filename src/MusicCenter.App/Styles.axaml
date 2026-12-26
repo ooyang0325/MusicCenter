@@ -47,6 +47,8 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.head:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource Fg}" /></Style>
+  <Style Selector="Thumb.col-resize"><Setter Property="Width" Value="7" /><Setter Property="Cursor" Value="SizeWestEast" /><Setter Property="Background" Value="Transparent" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="Template"><ControlTemplate><Border Background="Transparent" Padding="3,4"><Border Width="1" Background="{DynamicResource Line}" /></Border></ControlTemplate></Setter></Style>
+  <Style Selector="Thumb.col-resize:pointerover"><Setter Property="Template"><ControlTemplate><Border Background="Transparent" Padding="2,2"><Border Width="2" CornerRadius="1" Background="{DynamicResource Accent}" /></Border></ControlTemplate></Setter></Style>
   <Style Selector="TextBlock.sec"><Setter Property="Foreground" Value="{DynamicResource Fg2}" /></Style>
   <Style Selector="TextBlock.cell"><Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
   <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>

@@ -115,6 +115,9 @@ public static class L
         ["md5ok"] = ["✓ MD5 驗證通過（音訊完全無損）", "✓ MD5 verified (lossless audio intact)", "✓ MD5 一致（ロスレス音声正常）"],
         ["md5fail"] = ["✗ MD5 不符（計算值：{0}）", "✗ MD5 mismatch (computed: {0})", "✗ MD5 不一致（計算値：{0}）"],
         ["musicid"] = ["Music ID", "Music ID", "Music ID"],
+        ["hr"] = ["HR", "HR", "HR"],
+        ["songcolumns"] = ["歌曲列表顯示項目", "Items Shown on Song List", "曲リストの表示項目"],
+        ["resetwidths"] = ["重設欄寬", "Reset Column Widths", "列幅をリセット"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

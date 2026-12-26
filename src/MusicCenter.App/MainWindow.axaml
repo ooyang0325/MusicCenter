@@ -77,24 +77,43 @@
         <Panel>
         <DockPanel Name="TrackPane">
           <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="30" Margin="20,0,24,4">
-            <Grid ColumnDefinitions="40,5*,3*,3*,96,120,70" Name="Heads">
-              <Button Classes="head" Grid.Column="1" Tag="title" /><Button Classes="head" Grid.Column="2" Tag="artist" /><Button Classes="head" Grid.Column="3" Tag="album" />
-              <Button Classes="head" Grid.Column="4" Tag="rating" /><Button Classes="head" Grid.Column="5" Tag="format" /><Button Classes="head" Grid.Column="6" Tag="length" HorizontalContentAlignment="Right" />
-            </Grid>
+            <ScrollViewer Name="HeadScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+              <StackPanel Orientation="Horizontal" Name="Heads" x:DataType="a:SongColumnsModel">
+                <Border Width="40" />
+                <DockPanel Width="{Binding TitleW}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="title" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="title" /></DockPanel>
+                <DockPanel Width="{Binding HrW}" IsVisible="{Binding ShowHr}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="hr" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="hr" HorizontalContentAlignment="Center" /></DockPanel>
+                <DockPanel Width="{Binding ArtistW}" IsVisible="{Binding ShowArtist}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="artist" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="artist" /></DockPanel>
+                <DockPanel Width="{Binding AlbumW}" IsVisible="{Binding ShowAlbum}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="album" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="album" /></DockPanel>
+                <DockPanel Width="{Binding RatingW}" IsVisible="{Binding ShowRating}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="rating" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="rating" /></DockPanel>
+                <DockPanel Width="{Binding FormatW}" IsVisible="{Binding ShowFormat}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="format" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="format" /></DockPanel>
+                <DockPanel Width="{Binding LengthW}" IsVisible="{Binding ShowLength}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="length" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="length" HorizontalContentAlignment="Right" Padding="0,0,6,0" /></DockPanel>
+                <DockPanel Width="{Binding SizeW}" IsVisible="{Binding ShowSize}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="size" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="size" HorizontalContentAlignment="Right" Padding="0,0,6,0" /></DockPanel>
+                <DockPanel Width="{Binding GenreW}" IsVisible="{Binding ShowGenre}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="genre" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="genre" /></DockPanel>
+                <DockPanel Width="{Binding YearW}" IsVisible="{Binding ShowYear}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="year" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="year" HorizontalContentAlignment="Right" Padding="0,0,6,0" /></DockPanel>
+                <DockPanel Width="{Binding PlaysW}" IsVisible="{Binding ShowPlays}"><Thumb Classes="col-resize" DockPanel.Dock="Right" Tag="plays" DragDelta="OnColResize" DragCompleted="OnColResizeDone" /><Button Classes="head" Tag="plays" HorizontalContentAlignment="Right" Padding="0,0,6,0" /></DockPanel>
+              </StackPanel>
+            </ScrollViewer>
           </Border>
-          <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple">
+          <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple" ScrollViewer.HorizontalScrollBarVisibility="Auto">
             <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel VerticalAlignment="Top" /></ItemsPanelTemplate></ListBox.ItemsPanel>
             <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow">
-              <Grid ColumnDefinitions="40,5*,3*,3*,96,120,70" Margin="12,0,16,0" Background="Transparent">
-                <Panel><TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" IsVisible="{Binding !IsCurrent}" /><PathIcon Data="{StaticResource IPlay}" Foreground="{DynamicResource Accent}" Width="12" Height="12" HorizontalAlignment="Left" IsVisible="{Binding IsCurrent}" /></Panel>
-                <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,14,0">
-                  <a:CoverImage Source="{Binding T.Cover}" Width="38" Height="38" Radius="5" Decode="72" Margin="0,0,14,0" />
-                  <DockPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"><Border Classes="hr" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding T.IsHiRes}"><TextBlock Text="Hi-Res" /></Border><TextBlock Text="{Binding Title}" Classes.playing="{Binding IsCurrent}" TextTrimming="CharacterEllipsis" /></DockPanel>
+              <StackPanel Orientation="Horizontal" Margin="12,0,16,0" Background="Transparent">
+                <Panel Width="40"><TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" IsVisible="{Binding !IsCurrent}" /><PathIcon Data="{StaticResource IPlay}" Foreground="{DynamicResource Accent}" Width="12" Height="12" HorizontalAlignment="Left" IsVisible="{Binding IsCurrent}" /></Panel>
+                <Grid Width="{Binding Cols.TitleW}" ColumnDefinitions="Auto,*">
+                  <a:CoverImage Source="{Binding T.Cover}" Width="38" Height="38" Radius="5" Decode="72" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding Title}" Classes.playing="{Binding IsCurrent}" TextTrimming="CharacterEllipsis" />
                 </Grid>
-                <TextBlock Grid.Column="2" Classes="cell sec" Classes.playing="{Binding IsCurrent}" Text="{Binding Artist}" /><TextBlock Grid.Column="3" Classes="cell sec" Classes.playing="{Binding IsCurrent}" Text="{Binding Album}" />
-                <a:Stars Grid.Column="4" Value="{Binding Rating, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="5" Classes="cell sec" Classes.playing="{Binding IsCurrent}" FontSize="12" Text="{Binding Format}" /><TextBlock Grid.Column="6" Classes="sec" Classes.playing="{Binding IsCurrent}" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Length}" FontFeatures="tnum" />
-              </Grid>
+                <Panel Width="{Binding Cols.HrW}" IsVisible="{Binding Cols.ShowHr}"><Border Classes="hr" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding T.IsHiRes}"><TextBlock Text="HR" /></Border></Panel>
+                <TextBlock Width="{Binding Cols.ArtistW}" IsVisible="{Binding Cols.ShowArtist}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" Text="{Binding Artist}" Margin="0,0,10,0" />
+                <TextBlock Width="{Binding Cols.AlbumW}" IsVisible="{Binding Cols.ShowAlbum}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" Text="{Binding Album}" Margin="0,0,10,0" />
+                <Panel Width="{Binding Cols.RatingW}" IsVisible="{Binding Cols.ShowRating}"><a:Stars Value="{Binding Rating, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Center" /></Panel>
+                <TextBlock Width="{Binding Cols.FormatW}" IsVisible="{Binding Cols.ShowFormat}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" FontSize="12" Text="{Binding Format}" Margin="0,0,10,0" />
+                <TextBlock Width="{Binding Cols.LengthW}" IsVisible="{Binding Cols.ShowLength}" Classes="sec" Classes.playing="{Binding IsCurrent}" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding Length}" FontFeatures="tnum" />
+                <TextBlock Width="{Binding Cols.SizeW}" IsVisible="{Binding Cols.ShowSize}" Classes="sec" Classes.playing="{Binding IsCurrent}" FontSize="12" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding FileSize}" FontFeatures="tnum" />
+                <TextBlock Width="{Binding Cols.GenreW}" IsVisible="{Binding Cols.ShowGenre}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" FontSize="12" Text="{Binding Genre}" Margin="0,0,10,0" />
+                <TextBlock Width="{Binding Cols.YearW}" IsVisible="{Binding Cols.ShowYear}" Classes="sec" Classes.playing="{Binding IsCurrent}" FontSize="12" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding Year}" FontFeatures="tnum" />
+                <TextBlock Width="{Binding Cols.PlaysW}" IsVisible="{Binding Cols.ShowPlays}" Classes="sec" Classes.playing="{Binding IsCurrent}" FontSize="12" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding Plays}" FontFeatures="tnum" />
+              </StackPanel>
             </DataTemplate></ListBox.ItemTemplate>
           </ListBox>
         </DockPanel>

@@ -57,7 +57,13 @@
     </Border>
     <!-- content -->
     <Panel>
-      <DockPanel>
+      <DockPanel Name="ContentPane" RenderTransform="translateY(0px)">
+        <DockPanel.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" />
+          </Transitions>
+        </DockPanel.Transitions>
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="24,22,28,18">
           <Button Name="BBack" Classes="icon" VerticalAlignment="Top" Margin="-10,0,4,0" ToolTip.Tip="{a:T back}" AutomationProperties.Name="{a:T back}"><PathIcon Data="{StaticResource IBack}" /></Button>
           <a:CoverImage x:Name="HeadCover" Grid.Column="1" Width="156" Height="156" Decode="400" Margin="0,0,24,0" IsVisible="False" Radius="10" />

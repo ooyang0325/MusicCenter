@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using MusicCenter.Core;
@@ -120,7 +121,9 @@ public partial class MainWindow : Window
 
     internal void Show(Page p, bool scrollTop)
     {
-        var selected = scrollTop ? null : Selected().Select(t => t.Id).ToHashSet(); _page = p; SyncNav();
+        var selected = scrollTop ? null : Selected().Select(t => t.Id).ToHashSet();
+        var animate = scrollTop && _shown && _page != p;
+        _page = p; SyncNav();
         IReadOnlyList<Track> tracks = []; _tiles = []; string title = "", sub = "", info = ""; string? cover = null; var tiles = false; var albumList = false; var showCover = false; BMore.IsVisible = false; ViewToggle.IsVisible = false;
         switch (p.Kind)
         {
@@ -183,6 +186,16 @@ public partial class MainWindow : Window
         var empty = tiles ? _tiles.Count == 0 : albumList ? Lib.Albums.Count == 0 : _rows.Count == 0;
         Empty.IsVisible = empty; if (empty) { TrackPane.IsVisible = false; AlbumList.IsVisible = false; }
         BPlayAll.IsVisible = BShuffleAll.IsVisible = !empty; EmptyText.Text = Lib.Tracks.Count == 0 && p.Kind != "device" ? L.T("empty") : L.T("emptylist"); BEmptyImport.IsVisible = Lib.Tracks.Count == 0 && p.Kind != "device";
+        if (animate)
+        {
+            ContentPane.Opacity = 0.0;
+            ContentPane.RenderTransform = TransformOperations.Parse("translateY(8px)");
+            Dispatcher.UIThread.Post(() =>
+            {
+                ContentPane.Opacity = 1.0;
+                ContentPane.RenderTransform = TransformOperations.Parse("translateY(0px)");
+            }, DispatcherPriority.Render);
+        }
     }
     void Leave(string to) { while (_back.Count > 0 && _back.Peek().Kind is "album" or "artist") _back.Pop(); Show(new Page(to), true); }
 

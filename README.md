@@ -8,7 +8,7 @@
 ## 功能介紹
 
 ### 1. 原生桌面介面與設計
-- **跨平台原生體驗**：支援 Windows、macOS（Apple Silicon / Intel）與 Linux（x64 / ARM64），提供繁體中文、English、日本語三語介面，並隨系統自動切換深色／淺色主題。
+- **跨平台原生體驗**：支援 Windows（x64 / ARM64）、macOS（Apple Silicon / Intel）與 Linux（x64 / ARM64），提供繁體中文、English、日本語三語介面，並隨系統自動切換深色／淺色主題。
 - **細節視覺**：採用漸進曲率（G2 Squircle）圓角、動態 Hi-Res 金色徽章、播放列即時顯示 `DSD Native` / `DoP` 輸出狀態，支援拖放匯入與鍵盤快捷鍵操作。
 
 ### 2. 音樂庫管理與工具
@@ -49,7 +49,7 @@ dotnet test src/MusicCenter.Tests
 # 打包單檔執行檔（macOS / Linux）
 python packaging/package.py
 
-# 打包 Windows x64 單檔執行檔
+# 打包 Windows 單檔執行檔（win-x64 或 win-arm64）
 dotnet publish src/MusicCenter.App -c Release -r win-x64 --self-contained -o dist/win-x64 `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:PublishTrimmed=true -p:TrimMode=partial -p:PublishReadyToRun=true `

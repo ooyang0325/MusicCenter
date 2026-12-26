@@ -291,6 +291,48 @@ public sealed class Library
         return true;
     }
 
+    /// <summary>Return tracks whose backing file no longer exists on disk.</summary>
+    public List<Track> FindMissingFiles() => _data.Tracks.Where(t => !File.Exists(t.Path)).ToList();
+
+    /// <summary>Point a track to a moved file on disk.</summary>
+    public bool Relocate(Track t, string newPath)
+    {
+        if (!File.Exists(newPath)) return false;
+        var normNew = AppPaths.Normalize(newPath);
+        if (_byPath.TryGetValue(normNew, out var other) && other != t) return false;
+        _byPath.Remove(AppPaths.Normalize(t.Path));
+        t.Path = newPath;
+        _byPath[normNew] = t;
+        _removed.Remove(normNew);
+        Refresh(t);
+        Touch();
+        return true;
+    }
+
+    /// <summary>Scan a folder and automatically reconnect missing tracks by file name.</summary>
+    public int RelocateFromFolder(IReadOnlyList<Track> missing, string folder)
+    {
+        if (missing.Count == 0 || !Directory.Exists(folder)) return 0;
+        var byName = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in Scan(folder))
+        {
+            var name = Path.GetFileName(f);
+            if (!byName.TryGetValue(name, out var list)) byName[name] = list = [];
+            list.Add(f);
+        }
+        var fixedCount = 0;
+        foreach (var t in missing)
+        {
+            var name = Path.GetFileName(t.Path);
+            if (!byName.TryGetValue(name, out var candidates)) continue;
+            var parent = Path.GetFileName(Path.GetDirectoryName(t.Path) ?? "");
+            var best = candidates.FirstOrDefault(c => string.Equals(Path.GetFileName(Path.GetDirectoryName(c) ?? ""), parent, StringComparison.OrdinalIgnoreCase) && !_byPath.ContainsKey(AppPaths.Normalize(c)))
+                ?? candidates.FirstOrDefault(c => !_byPath.ContainsKey(AppPaths.Normalize(c)));
+            if (best != null && Relocate(t, best)) fixedCount++;
+        }
+        return fixedCount;
+    }
+
     // ---- playlists ----
     public Playlist CreatePlaylist(string title, IEnumerable<Track>? tracks = null)
     {

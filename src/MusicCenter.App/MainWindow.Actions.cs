@@ -24,7 +24,7 @@ public partial class MainWindow
             M("listspacing", I("spacingstd", () => SetListSpacing("standard")), I("spacingnarrow", () => SetListSpacing("narrow"))),
             M("theme", I("system", () => SetTheme("system")), I("light", () => SetTheme("light")), I("dark", () => SetTheme("dark")))));
         menu.Add(M("playback", I("playpause", Player.Toggle, Key.P), I("next", Player.Next, Key.Right), I("prev", Player.Previous, Key.Left), new NativeMenuItemSeparator(), I("shuffle", () => SetShuffle(!Player.Shuffle)), I("eq", ShowEq, Key.E), I("queue", ShowQueue, Key.U)));
-        menu.Add(M("library", I("songs", () => Go(new("songs")), Key.D1), I("albums", () => Go(new("albums")), Key.D2), I("artists", () => Go(new("artists")), Key.D3), I("search", () => { Search.Focus(); Search.SelectAll(); }, Key.F)));
+        menu.Add(M("library", I("songs", () => Go(new("songs")), Key.D1), I("albums", () => Go(new("albums")), Key.D2), I("artists", () => Go(new("artists")), Key.D3), I("search", () => { Search.Focus(); Search.SelectAll(); }, Key.F), new NativeMenuItemSeparator(), I("findmissing", () => _ = Dialogs.MissingFiles(this))));
         menu.Add(M("help", I("about", () => _ = Dialogs.About(this))));
         NativeMenu.SetMenu(this, menu);
     }

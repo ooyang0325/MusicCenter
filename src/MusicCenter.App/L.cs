@@ -130,6 +130,13 @@ public static class L
         ["groupbyalbum"] = ["依專輯演出者分類", "Sort by Album Artist", "アルバムアーティスト別に分類"],
         ["groupbysong"] = ["依歌曲演出者分類", "Sort by Song Artist", "曲のアーティスト別に分類"],
         ["followglobal"] = ["跟隨全域設定", "Follow Global", "全体設定に従う"],
+        ["findmissing"] = ["搜尋遺失檔案的歌曲…", "Search for Songs Without a File…", "ファイルのない曲を検索…"],
+        ["missingnone"] = ["音樂庫中所有歌曲的檔案都正常存在。", "All songs in the library have valid files.", "ライブラリー内のすべての曲にファイルが存在します。"],
+        ["missingfound"] = ["找到 {0} 首遺失實體檔案的歌曲。", "Found {0} song(s) with missing files.", "ファイルが見つからない曲が {0} 曲あります。"],
+        ["relocatefile"] = ["重新定位檔案…", "Relocate File…", "ファイルを再指定…"],
+        ["relocatefolder"] = ["從資料夾批次重新定位…", "Relocate from Folder…", "フォルダーから一括再指定…"],
+        ["relocated"] = ["已重新定位 {0} 首歌曲。", "Relocated {0} song(s).", "{0} 曲を再指定しました。"],
+        ["removeall"] = ["全部移除", "Remove All", "すべて削除"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

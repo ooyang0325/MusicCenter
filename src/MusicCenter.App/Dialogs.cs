@@ -309,6 +309,66 @@ public static partial class Dialogs
         w = Win(L.T("settings"), 680, new StackPanel { Children = { tabs, Bar(Btn(L.T("close"), () => w.Close(), true)) } }); await w.ShowDialog(owner); _ = owner.Auto();
     }
 
+    public static async Task MissingFiles(MainWindow owner)
+    {
+        Window w = null!;
+        var missing = await Task.Run(owner.Lib.FindMissingFiles);
+        if (missing.Count == 0)
+        {
+            await Ask(owner, L.T("findmissing").TrimEnd('…'), L.T("missingnone"), L.T("ok"));
+            return;
+        }
+        var status = new TextBlock { Text = L.F("missingfound", missing.Count), FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        var lb = new ListBox { Height = 300, SelectionMode = SelectionMode.Multiple };
+        lb.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Track>((t, _) => t == null ? null : new StackPanel
+        {
+            Margin = new Thickness(4, 2),
+            Children =
+            {
+                new TextBlock { Text = $"{t.DisplayTitle} — {(t.Artist == "" ? L.T("unknownartist") : t.Artist)}", FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = t.Path, FontSize = 11, Classes = { "sec" }, TextTrimming = TextTrimming.CharacterEllipsis }
+            }
+        });
+        void RefreshList(string? msg = null)
+        {
+            missing = owner.Lib.FindMissingFiles();
+            lb.ItemsSource = missing.ToList();
+            status.Text = msg ?? (missing.Count == 0 ? L.T("missingnone") : L.F("missingfound", missing.Count));
+        }
+        lb.ItemsSource = missing.ToList();
+        var relocFile = Btn(L.T("relocatefile"), async () =>
+        {
+            if (lb.SelectedItems?.OfType<Track>().FirstOrDefault() is not { } t) return;
+            var f = await w.StorageProvider.OpenFilePickerAsync(new() { AllowMultiple = false });
+            if (f.FirstOrDefault()?.TryGetLocalPath() is { } p && owner.Lib.Relocate(t, p)) RefreshList(L.F("relocated", 1));
+        });
+        var relocFolder = Btn(L.T("relocatefolder"), async () =>
+        {
+            var f = await w.StorageProvider.OpenFolderPickerAsync(new());
+            if (f.FirstOrDefault()?.TryGetLocalPath() is not { } dir) return;
+            var n = await Task.Run(() => owner.Lib.RelocateFromFolder(missing, dir));
+            RefreshList(L.F("relocated", n));
+        });
+        var rmSel = Btn(L.T("remove"), () =>
+        {
+            var sel = lb.SelectedItems?.OfType<Track>().ToList() ?? [];
+            if (sel.Count == 0) return;
+            owner.Player.Remove(sel.Select(x => x.Id).ToHashSet());
+            owner.Lib.Remove(sel);
+            RefreshList();
+        });
+        var rmAll = Btn(L.T("removeall"), () =>
+        {
+            if (missing.Count == 0) return;
+            owner.Player.Remove(missing.Select(x => x.Id).ToHashSet());
+            owner.Lib.Remove(missing);
+            RefreshList();
+        });
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { relocFile, relocFolder, rmSel, rmAll } };
+        w = Win(L.T("findmissing").TrimEnd('…'), 680, new StackPanel { Spacing = 12, Children = { status, new Border { BorderThickness = new Thickness(1), [!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line"), Child = lb }, actions, Bar(Btn(L.T("close"), () => w.Close(), true)) } });
+        await w.ShowDialog(owner);
+    }
+
     public static async Task<(string Db, string Old, string New)?> Legacy(Window owner)
     {
         (string, string, string)? r = null; Window w = null!; string? db = null; var err = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap }; var old = new TextBox(); var a = new TextBox { IsReadOnly = true }; var n = new TextBox { IsReadOnly = true }; Button go = null!;

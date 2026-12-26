@@ -126,13 +126,22 @@ public sealed class DeviceOutput : IAudioOutput
         }
         if (wantDop && _mode == AudioOutputMode.Shared)
             throw new NotSupportedException("DoP requires Exclusive or ASIO output mode.");
-        if (wantDop && _mode == AudioOutputMode.Exclusive && OperatingSystem.IsWindows())
+        if (_mode == AudioOutputMode.Exclusive && OperatingSystem.IsWindows())
         {
-            _wasapiDop = new WasapiDopOutput();
-            _wasapiDop.Open(device, rate, source);
-            _name = device; _rate = rate; _bitDepth = 24; _nativeDsd = false; _dop = true;
-            Telemetry = new("WASAPI Exclusive (DoP)", device ?? "Default Audio Device", "24-bit int DoP", rate, true);
-            return;
+            try
+            {
+                _wasapiDop = new WasapiDopOutput();
+                _wasapiDop.Open(device, rate, source, dop: wantDop, desiredBits: wantBits);
+                _name = device; _rate = rate; _bitDepth = wantDop ? 24 : _wasapiDop.ValidBits; _nativeDsd = false; _dop = wantDop;
+                Telemetry = new(wantDop ? "WASAPI Exclusive (DoP)" : "WASAPI Exclusive", _wasapiDop.ResolvedDeviceName, wantDop ? "24-bit int DoP" : $"{_wasapiDop.ValidBits}-bit int", rate, true);
+                return;
+            }
+            catch
+            {
+                _wasapiDop?.Dispose(); _wasapiDop = null;
+                if (wantDop) throw;
+                // Exclusive refused (e.g. device locked by another app): fall through to Shared fallback below.
+            }
         }
         if (wantDop && _mode == AudioOutputMode.Exclusive && OperatingSystem.IsMacOS())
         {
@@ -167,6 +176,7 @@ public sealed class DeviceOutput : IAudioOutput
                 : [SampleFormat.F32];
 
         Exception? lastErr = null;
+        if (!(_mode == AudioOutputMode.Exclusive && OperatingSystem.IsWindows()))
         foreach (var sf in fmts)
         {
             var fmt = new AudioFormat { Channels = 2, SampleRate = rate, Format = sf };

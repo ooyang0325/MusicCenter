@@ -57,22 +57,29 @@ internal sealed class WasapiDopOutput : IDisposable
 
     IntPtr _client, _render;
     uint _bufFrames;
-    int _bitsPerSample; // 32 or 24
+    int _bitsPerSample, _validBits; // container (16/24/32), valid (16/24/32)
+    bool _isDop;
     Pipeline? _source;
     Thread? _thread;
     volatile bool _running, _stop;
 
-    public void Open(string? deviceName, int rate, Pipeline source)
+    public string ResolvedDeviceName { get; private set; } = "";
+    public int ValidBits => _validBits;
+    public int ActualRate { get; private set; }
+
+    public void Open(string? deviceName, int rate, Pipeline source, bool dop = true, int desiredBits = 24)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        OpenWin(deviceName, rate, source);
+        OpenWin(deviceName, rate, source, dop, desiredBits);
     }
 
     [SupportedOSPlatform("windows")]
-    void OpenWin(string? deviceName, int rate, Pipeline source)
+    void OpenWin(string? deviceName, int rate, Pipeline source, bool dop, int desiredBits)
     {
         Close();
         _source = source;
+        _isDop = dop;
+        ActualRate = rate;
         CoInitializeEx(IntPtr.Zero, 0);
         int hr = CoCreateInstance(ref CLSID_MMDeviceEnumerator, IntPtr.Zero, 1, ref IID_IMMDeviceEnumerator, out IntPtr enumPtr);
         if (hr < 0 || enumPtr == IntPtr.Zero) throw new InvalidOperationException($"MMDeviceEnumerator failed (0x{hr:X8}).");
@@ -106,6 +113,7 @@ internal sealed class WasapiDopOutput : IDisposable
                 if (devPtr == IntPtr.Zero) throw new InvalidOperationException($"Audio device '{deviceName}' not found.");
             }
 
+            ResolvedDeviceName = FriendlyName(devPtr) ?? deviceName ?? "Default Audio Device";
             hr = V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 1, IntPtr.Zero, out _client);
             if (hr < 0 || _client == IntPtr.Zero) throw new InvalidOperationException($"IAudioClient Activate failed (0x{hr:X8}).");
         }
@@ -118,7 +126,14 @@ internal sealed class WasapiDopOutput : IDisposable
         V<DGetPeriod>(_client, 9)(_client, out long defPer, out _);
         long bufDur = Math.Max(defPer * 3, 300_000); // >= 30 ms
 
-        (int bits, int valid)[] candidates = [(32, 24), (32, 32), (24, 24)];
+        (int bits, int valid)[] candidates = dop
+            ? [(32, 24), (32, 32), (24, 24)]
+            : desiredBits switch
+            {
+                <= 16 => [(16, 16), (32, 24), (24, 24), (32, 32)],
+                <= 24 => [(32, 24), (24, 24), (32, 32), (16, 16)],
+                _ => [(32, 32), (32, 24), (24, 24), (16, 16)]
+            };
         int initHr = -1;
         IntPtr wfxPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEFORMATEXTENSIBLE>());
         try
@@ -141,7 +156,7 @@ internal sealed class WasapiDopOutput : IDisposable
                 };
                 Marshal.StructureToPtr(wfx, wfxPtr, false);
                 initHr = V<DInit>(_client, 3)(_client, 1 /* AUDCLNT_SHAREMODE_EXCLUSIVE */, 0, bufDur, 0, wfxPtr, IntPtr.Zero);
-                if (initHr >= 0) { _bitsPerSample = bits; break; }
+                if (initHr >= 0) { _bitsPerSample = bits; _validBits = valid; break; }
             }
         }
         finally { Marshal.FreeHGlobal(wfxPtr); }
@@ -149,7 +164,7 @@ internal sealed class WasapiDopOutput : IDisposable
         if (initHr < 0)
         {
             Close();
-            throw new InvalidOperationException($"WASAPI Exclusive DoP init failed at {rate} Hz (0x{initHr:X8}).");
+            throw new InvalidOperationException($"WASAPI Exclusive {(dop ? "DoP" : "PCM")} init failed at {rate} Hz (0x{initHr:X8}).");
         }
 
         V<DGetBufSize>(_client, 4)(_client, out _bufFrames);
@@ -404,7 +419,8 @@ internal sealed class WasapiDopOutput : IDisposable
 
     unsafe void Run()
     {
-        var dop = new int[_bufFrames * 2];
+        var dop = _isDop ? new int[_bufFrames * 2] : [];
+        var pcm = _isDop ? [] : new float[_bufFrames * 2];
         while (!_stop && _running && _source is { } src)
         {
             if (V<DGetPadding>(_client, 6)(_client, out uint pad) < 0) break;
@@ -414,21 +430,66 @@ internal sealed class WasapiDopOutput : IDisposable
             if (V<DGetBuffer>(_render, 3)(_render, avail, out IntPtr data) < 0 || data == IntPtr.Zero) { Thread.Sleep(4); continue; }
 
             int need = (int)avail * 2;
-            int got = src.ReadDopInt32(dop.AsSpan(0, need));
-            for (var i = got; i < need; i++) dop[i] = 0x05696900; // DoP silence
-
-            if (_bitsPerSample == 32)
+            if (_isDop)
             {
-                var p = (int*)data;
-                for (var i = 0; i < need; i++) p[i] = dop[i];
+                int got = src.ReadDopInt32(dop.AsSpan(0, need));
+                for (var i = got; i < need; i++) dop[i] = 0x05696900; // DoP silence
+                if (_bitsPerSample == 32)
+                {
+                    var p = (int*)data;
+                    for (var i = 0; i < need; i++) p[i] = dop[i];
+                }
+                else
+                {
+                    var p = (byte*)data;
+                    for (var i = 0; i < need; i++)
+                    {
+                        int v = dop[i] >> 8;
+                        p[3 * i] = (byte)v; p[3 * i + 1] = (byte)(v >> 8); p[3 * i + 2] = (byte)(v >> 16);
+                    }
+                }
             }
             else
             {
-                var p = (byte*)data;
-                for (var i = 0; i < need; i++)
+                int got = src.Read(pcm.AsSpan(0, need));
+                for (var i = got; i < need; i++) pcm[i] = 0f;
+                if (_bitsPerSample == 16)
                 {
-                    int v = dop[i] >> 8;
-                    p[3 * i] = (byte)v; p[3 * i + 1] = (byte)(v >> 8); p[3 * i + 2] = (byte)(v >> 16);
+                    var p = (short*)data;
+                    for (var i = 0; i < need; i++)
+                    {
+                        float s = Math.Clamp(pcm[i], -1f, 1f);
+                        p[i] = (short)Math.Clamp((int)MathF.Round(s * 32767f), short.MinValue, short.MaxValue);
+                    }
+                }
+                else if (_bitsPerSample == 24)
+                {
+                    var p = (byte*)data;
+                    for (var i = 0; i < need; i++)
+                    {
+                        float s = Math.Clamp(pcm[i], -1f, 1f);
+                        int v = Math.Clamp((int)MathF.Round(s * 8388607f), -8388608, 8388607);
+                        p[3 * i] = (byte)v; p[3 * i + 1] = (byte)(v >> 8); p[3 * i + 2] = (byte)(v >> 16);
+                    }
+                }
+                else if (_validBits == 24)
+                {
+                    var p = (int*)data;
+                    for (var i = 0; i < need; i++)
+                    {
+                        float s = Math.Clamp(pcm[i], -1f, 1f);
+                        int v = Math.Clamp((int)MathF.Round(s * 8388607f), -8388608, 8388607);
+                        p[i] = v << 8;
+                    }
+                }
+                else
+                {
+                    var p = (int*)data;
+                    for (var i = 0; i < need; i++)
+                    {
+                        double s = Math.Clamp(pcm[i], -1f, 1f);
+                        p[i] = (int)Math.Clamp(Math.Round(s * 2147483647.0), int.MinValue, int.MaxValue);
+                    }
                 }
             }
             V<DReleaseBuffer>(_render, 4)(_render, avail, 0);

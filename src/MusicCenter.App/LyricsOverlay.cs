@@ -104,22 +104,22 @@ public sealed class LyricsOverlay : UserControl
         };
 
         // ---- Left column: Album art + metadata + bit depth / sample rate + controls ----
-        _cover = new CoverImage { Width = 320, Height = 320, Radius = 18, Decode = 600 };
+        _cover = new CoverImage { Width = 400, Height = 400, Radius = 20, Decode = 800 };
         var coverShadow = new Border
         {
-            CornerRadius = new CornerRadius(18),
-            BoxShadow = new BoxShadows(new BoxShadow { Blur = 44, OffsetY = 18, Color = Color.Parse("#88000000") }),
+            CornerRadius = new CornerRadius(20),
+            BoxShadow = new BoxShadows(new BoxShadow { Blur = 48, OffsetY = 20, Color = Color.Parse("#88000000") }),
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = _cover
         };
 
-        _title = new TextBlock { FontSize = 21, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
-        _hrBadge = new Border { Classes = { "hr" }, Margin = new Thickness(8, 0, 0, 0), IsVisible = false, Child = new TextBlock { Text = "Hi-Res" } };
-        var titleRow = new DockPanel { Margin = new Thickness(0, 22, 0, 2) };
+        _title = new TextBlock { FontSize = 24, LineHeight = 34, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis };
+        _hrBadge = new Border { Classes = { "hr" }, Margin = new Thickness(10, 0, 0, 0), IsVisible = false, Child = new TextBlock { Text = "Hi-Res" } };
+        var titleRow = new DockPanel { Margin = new Thickness(0, 24, 0, 4) };
         DockPanel.SetDock(_hrBadge, Dock.Right);
         titleRow.Children.AddRange([_hrBadge, _title]);
 
-        _sub = new TextBlock { FontSize = 14, Foreground = new SolidColorBrush(Color.Parse("#B8FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 14) };
+        _sub = new TextBlock { FontSize = 15, LineHeight = 22, Foreground = new SolidColorBrush(Color.Parse("#B8FFFFFF")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 16) };
 
         _seek = new Slider { Minimum = 0, Maximum = 1, Classes = { "seek" }, HorizontalAlignment = HorizontalAlignment.Stretch };
         _seek.AddHandler(PointerPressedEvent, (_, _) => _draggingSeek = true, RoutingStrategies.Tunnel);
@@ -134,9 +134,9 @@ public sealed class LyricsOverlay : UserControl
             }
         };
 
-        _elapsed = new TextBlock { FontSize = 11.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], VerticalAlignment = VerticalAlignment.Center };
-        _remaining = new TextBlock { FontSize = 11.5, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        _audioSpec = new TextBlock { FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#E6FFFFFF")), LetterSpacing = 0.3 };
+        _elapsed = new TextBlock { FontSize = 12, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], VerticalAlignment = VerticalAlignment.Center };
+        _remaining = new TextBlock { FontSize = 12, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        _audioSpec = new TextBlock { FontSize = 12, LineHeight = 18, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#E6FFFFFF")), LetterSpacing = 0.3 };
         _specBadge = new Border
         {
             Background = new SolidColorBrush(Color.Parse("#24FFFFFF")),
@@ -178,14 +178,20 @@ public sealed class LyricsOverlay : UserControl
 
         var leftCol = new StackPanel
         {
-            Width = 340,
+            Width = 400,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             Children = { coverShadow, titleRow, _sub, _seek, timeSpecGrid, controlsRow }
         };
+        SizeChanged += (_, e) =>
+        {
+            var side = Math.Clamp(Math.Min(e.NewSize.Width * 0.32, e.NewSize.Height - 280), 300, 460);
+            _cover.Width = _cover.Height = side;
+            leftCol.Width = side;
+        };
 
         // ---- Right column: Apple Music rolling lyrics ----
-        _linesPanel = new StackPanel { Spacing = 20, Margin = new Thickness(24, 180, 56, 360) };
+        _linesPanel = new StackPanel { Spacing = 26, Margin = new Thickness(24, 180, 56, 380) };
         _scroll = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -197,7 +203,8 @@ public sealed class LyricsOverlay : UserControl
 
         _emptyMsg = new TextBlock
         {
-            FontSize = 22,
+            FontSize = 26,
+            LineHeight = 38,
             FontWeight = FontWeight.SemiBold,
             Foreground = new SolidColorBrush(Color.Parse("#66FFFFFF")),
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -389,9 +396,9 @@ public sealed class LyricsOverlay : UserControl
         var tb = new TextBlock
         {
             Text = line.Text,
-            FontSize = isDots ? 24 : 30,
+            FontSize = isDots ? 28 : 38,
             FontWeight = FontWeight.Bold,
-            LineHeight = isDots ? 30 : 40,
+            LineHeight = isDots ? 36 : 52,
             Foreground = Brushes.White,
             TextWrapping = TextWrapping.Wrap
         };

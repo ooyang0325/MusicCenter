@@ -22,6 +22,7 @@ public sealed class Temp : IDisposable
 /// <summary>Stands in for the sound card: the test pulls samples.</summary>
 public sealed class FakeOutput : IAudioOutput
 {
+    public AudioOutputMode Mode { get; set; } = AudioOutputMode.Shared;
     public Pipeline? Pipe; public int Rate, Opens; public bool Running;
     public IReadOnlyList<(string, bool)> Devices() => [("Fake", true)];
     public void Open(string? d, int rate, Pipeline p) { if (Pipe != null && Rate == rate) return; Pipe = p; Rate = rate; Opens++; }

@@ -155,6 +155,11 @@ public static class L
         ["devicetonedone"] = ["裝置 12 TONE 分析完成：新分析 {0} 首、已有資料 {1} 首、不支援 {2} 首、失敗 {3} 首", "Device 12 TONE complete: {0} analysed, {1} already done, {2} unsupported, {3} failed", "機器の12音解析完了：新規 {0}曲、解析済み {1}曲、非対応 {2}曲、失敗 {3}曲"],
         ["lyrics"] = ["歌詞", "Lyrics", "歌詞"],
         ["nolyrics"] = ["此歌曲沒有內嵌歌詞", "No embedded lyrics for this song", "この曲に埋め込み歌詞はありません"],
+        ["signalpath"] = ["訊號路徑", "Signal Path", "シグナルパス"],
+        ["sq_lossless"] = ["無損 (Lossless)", "Lossless", "ロスレス"],
+        ["sq_enhanced"] = ["增強 (Enhanced)", "Enhanced", "エンハンスド"],
+        ["sq_high"] = ["高音質 (High Quality)", "High Quality", "高音質"],
+        ["sq_low"] = ["低音質 (Low Quality)", "Low Quality", "低音質"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

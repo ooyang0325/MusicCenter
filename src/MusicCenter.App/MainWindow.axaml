@@ -22,7 +22,7 @@
               </Border>
             </Panel>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0" Spacing="2">
-              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Name="NowTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><Border Name="NowHr" Classes="hr" IsVisible="False"><TextBlock Text="Hi-Res" /></Border><Border Name="NowDsee" Classes="dsee" IsVisible="False" ToolTip.Tip="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" Width="13" Height="13" Foreground="#E7C96B" /></Border></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Name="NowTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><Button Name="BSignalPath" Classes="icon" Width="22" Height="22" IsVisible="False" ToolTip.Tip="{a:T signalpath}" AutomationProperties.Name="{a:T signalpath}"><Ellipse Name="SignalDot" Width="10" Height="10" /></Button><Border Name="NowHr" Classes="hr" IsVisible="False"><TextBlock Text="Hi-Res" /></Border><Border Name="NowDsee" Classes="dsee" IsVisible="False" ToolTip.Tip="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" Width="13" Height="13" Foreground="#E7C96B" /></Border></StackPanel>
               <TextBlock Name="NowSub" Classes="sec" FontSize="13" TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </Grid>

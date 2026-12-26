@@ -38,7 +38,7 @@ public sealed class Pipeline : IDisposable
 
     public Pipeline() { _thread = new Thread(Run) { IsBackground = true, Name = "decode", Priority = ThreadPriority.AboveNormal }; _thread.Start(); }
 
-    public double Volume { set => _target = (float)Math.Clamp(value, 0, 1); }
+    public double Volume { get => _target; set => _target = (float)Math.Clamp(value, 0, 1); }
     public double Position { get { lock (_gate) return _seek ?? (_heard == null ? 0 : (double)_heardFrame / _heard.Rate); } }
     public AudioSource? Current { get { lock (_gate) return _heard; } }
 

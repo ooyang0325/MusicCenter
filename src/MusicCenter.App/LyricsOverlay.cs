@@ -24,6 +24,7 @@ public sealed class LyricsOverlay : UserControl
     readonly CoverImage _cover;
     readonly TextBlock _title, _sub, _elapsed, _remaining, _audioSpec, _emptyMsg;
     readonly Border _hrBadge, _specBadge;
+    readonly Avalonia.Controls.Shapes.Ellipse _specDot;
     readonly Slider _seek, _vol;
     readonly PathIcon _playIcon, _muteIcon;
     readonly Button _bShuffle, _bRepeat;
@@ -141,6 +142,7 @@ public sealed class LyricsOverlay : UserControl
         _elapsed = new TextBlock { FontSize = 12, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], VerticalAlignment = VerticalAlignment.Center };
         _remaining = new TextBlock { FontSize = 12, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         _audioSpec = new TextBlock { FontSize = 12, LineHeight = 18, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#E6FFFFFF")), LetterSpacing = 0.3 };
+        _specDot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
         _specBadge = new Border
         {
             Background = new SolidColorBrush(Color.Parse("#24FFFFFF")),
@@ -150,8 +152,10 @@ public sealed class LyricsOverlay : UserControl
             Padding = new Thickness(8, 2),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = _audioSpec
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _specDot, _audioSpec } }
         };
+        _specBadge.PointerPressed += (_, e) => { _host?.ShowSignalPath(_specBadge); e.Handled = true; };
         var timeSpecGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(4, 6, 4, 14) };
         Grid.SetColumn(_specBadge, 1); Grid.SetColumn(_remaining, 2);
         timeSpecGrid.Children.AddRange([_elapsed, _specBadge, _remaining]);
@@ -380,7 +384,13 @@ public sealed class LyricsOverlay : UserControl
         _bShuffle.Opacity = p.Shuffle ? 1.0 : 0.48;
         _bRepeat.Opacity = p.Repeat != RepeatMode.Off ? 1.0 : 0.48;
         _repeatOne.IsVisible = p.Repeat == RepeatMode.One;
-        if (_loadedTrack != null) _audioSpec.Text = FormatAudioSpec(_loadedTrack, p);
+        if (_loadedTrack != null)
+        {
+            _audioSpec.Text = FormatAudioSpec(_loadedTrack, p);
+            var sp = SignalPath.Build(p, _host.Lib.Settings);
+            _specDot.Fill = new SolidColorBrush(MainWindow.SignalColor(sp.Quality));
+            ToolTip.SetTip(_specBadge, L.T("signalpath"));
+        }
         _settingUi = true;
         _vol.Value = _host.Lib.Settings.Volume;
         _settingUi = false;

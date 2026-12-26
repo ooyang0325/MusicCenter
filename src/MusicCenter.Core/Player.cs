@@ -29,6 +29,7 @@ public sealed class Player : IDisposable
     public string? Device { get; private set; }
     public AudioOutputMode OutputMode => _out.Mode;
     public DsdMode DsdMode => _out.DsdMode;
+    public OutputTelemetry? OutputTelemetry => _out.Telemetry;
     public string? ActiveDsdKind => Pipe.Current switch { { IsNativeDsd: true } => "DSD Native", { IsDop: true } => "DoP", _ => null };
     public bool DseeActive => Pipe.Current?.DseeActive == true;
     public Func<Track, DseeUltimatePipeline?>? DseeFactory { get; set; }

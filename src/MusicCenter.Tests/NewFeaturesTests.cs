@@ -427,4 +427,44 @@ public class NewFeaturesTests
         Assert.Equal(1, Lyrics.ActiveIndex(doc.Lines, 12.0));
         Assert.Equal(2, Lyrics.ActiveIndex(doc.Lines, 30.0));
     }
+
+    [Fact]
+    public void SignalPathClassifiesLosslessEnhancedHighAndLowQuality()
+    {
+        using var d = new Temp();
+        var flac = d.Fx("hr.flac", "lossless.flac");
+        var covers = new CoverCache(d["c"]);
+        var t = Tags.Read(flac, covers)!;
+
+        using var fake = new FakeOutput { Mode = AudioOutputMode.Exclusive };
+        using var player = new Player(fake, a => a());
+        var settings = new Settings { OutputMode = "exclusive", EqEnabled = false };
+        player.Pipe.Volume = 1.0;
+        player.Play([t], 0, false);
+
+        // Lossless: FLAC + Exclusive + no DSP + 100% volume
+        var sp1 = SignalPath.Build(player, settings);
+        Assert.Equal(SignalQuality.Lossless, sp1.Quality);
+        Assert.Equal(3, sp1.Stages.Count);
+
+        // Enhanced: FLAC + Exclusive + EQ enabled
+        settings.EqEnabled = true;
+        var sp2 = SignalPath.Build(player, settings);
+        Assert.Equal(SignalQuality.Enhanced, sp2.Quality);
+        Assert.Contains(sp2.Stages, s => s.Kind == SignalStageKind.Dsp && s.Title.Contains("Equalizer"));
+
+        // HighQuality: FLAC + Shared OS mixer
+        fake.Mode = AudioOutputMode.Shared;
+        settings.EqEnabled = false;
+        var sp3 = SignalPath.Build(player, settings);
+        Assert.Equal(SignalQuality.HighQuality, sp3.Quality);
+        Assert.Contains(sp3.Stages, s => s.Kind == SignalStageKind.Mixer);
+
+        // LowQuality: 128 kbps MP3
+        var lowMp3 = new Track { Path = flac, Codec = "MP3", Bitrate = 128, SampleRate = 44100, Channels = 2 };
+        fake.Mode = AudioOutputMode.Exclusive;
+        player.Play([lowMp3], 0, false);
+        var sp4 = SignalPath.Build(player, settings);
+        Assert.Equal(SignalQuality.LowQuality, sp4.Quality);
+    }
 }

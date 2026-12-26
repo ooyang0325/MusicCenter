@@ -13,6 +13,7 @@ public interface IAudioOutput : IDisposable
 {
     AudioOutputMode Mode { get => AudioOutputMode.Shared; set { } }
     DsdMode DsdMode { get => DsdMode.Auto; set { } }
+    OutputTelemetry? Telemetry => null;
     bool SupportsAutoDop(string? device) => true;
     IReadOnlyList<(string Name, bool Default)> Devices();
     /// <summary>Open the device for this rate if it is not already open.</summary>
@@ -25,6 +26,7 @@ public sealed class DeviceOutput : IAudioOutput
     MiniAudioEngine? _engine; AudioPlaybackDevice? _dev; Feed? _feed; AsioOutput? _asio; AlsaDsdOutput? _alsaDsd; WasapiDopOutput? _wasapiDop; CoreAudioDopOutput? _coreAudioDop;
     string? _name; int _rate, _bitDepth; bool _running, _nativeDsd, _dop; AudioOutputMode _mode = AudioOutputMode.Shared; MiniAudioBackend? _backend;
     public DsdMode DsdMode { get; set; } = DsdMode.Auto;
+    public OutputTelemetry? Telemetry { get; private set; }
 
     public AudioOutputMode Mode
     {
@@ -81,6 +83,7 @@ public sealed class DeviceOutput : IAudioOutput
                 _asio = new AsioOutput();
                 _asio.Open(device, rate, source, nativeDsd: true);
                 _name = device; _rate = rate; _bitDepth = 1; _nativeDsd = true; _dop = false;
+                Telemetry = new("ASIO Native DSD", device ?? "ASIO Driver", "1-bit DSD", rate, true);
                 return;
             }
             if (_mode == AudioOutputMode.Exclusive && OperatingSystem.IsLinux())
@@ -88,6 +91,7 @@ public sealed class DeviceOutput : IAudioOutput
                 _alsaDsd = new AlsaDsdOutput();
                 _alsaDsd.Open(device, rate, source);
                 _name = device; _rate = rate; _bitDepth = 1; _nativeDsd = true; _dop = false;
+                Telemetry = new("ALSA Direct DSD", device ?? "ALSA Device", "1-bit DSD", rate, true);
                 return;
             }
             throw new NotSupportedException("Native DSD requires Windows ASIO or Linux ALSA Exclusive mode.");
@@ -99,6 +103,7 @@ public sealed class DeviceOutput : IAudioOutput
             _wasapiDop = new WasapiDopOutput();
             _wasapiDop.Open(device, rate, source);
             _name = device; _rate = rate; _bitDepth = 24; _nativeDsd = false; _dop = true;
+            Telemetry = new("WASAPI Exclusive (DoP)", device ?? "Default Audio Device", "24-bit int DoP", rate, true);
             return;
         }
         if (wantDop && _mode == AudioOutputMode.Exclusive && OperatingSystem.IsMacOS())
@@ -106,6 +111,7 @@ public sealed class DeviceOutput : IAudioOutput
             _coreAudioDop = new CoreAudioDopOutput();
             _coreAudioDop.Open(device, rate, source);
             _name = device; _rate = rate; _bitDepth = 24; _nativeDsd = false; _dop = true;
+            Telemetry = new("CoreAudio Exclusive (Hog DoP)", device ?? "Default Audio Device", "24-bit int DoP", rate, true);
             return;
         }
         if (_mode == AudioOutputMode.Asio)
@@ -113,6 +119,7 @@ public sealed class DeviceOutput : IAudioOutput
             _asio = new AsioOutput();
             _asio.Open(device, rate, source, nativeDsd: false, dop: wantDop);
             _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
+            Telemetry = new(wantDop ? "ASIO (DoP)" : "ASIO", device ?? "ASIO Driver", wantDop ? "24-bit int DoP" : $"{wantBits}-bit int", rate, true);
             return;
         }
         Engine.UpdateAudioDevicesInfo();
@@ -147,6 +154,8 @@ public sealed class DeviceOutput : IAudioOutput
                 _feed = new Feed(Engine, fmt, source);
                 _dev.MasterMixer.AddComponent(_feed);
                 _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
+                var osDrv = OperatingSystem.IsWindows() ? "WASAPI" : OperatingSystem.IsMacOS() ? "CoreAudio" : "ALSA";
+                Telemetry = new($"{osDrv} {(_mode == AudioOutputMode.Exclusive ? "Exclusive" : "Shared")}", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), rate, _mode == AudioOutputMode.Exclusive);
                 return;
             }
             catch (Exception e) { lastErr = e; _dev?.Dispose(); _dev = null; _feed = null; }
@@ -175,6 +184,8 @@ public sealed class DeviceOutput : IAudioOutput
                     _feed = new Feed(Engine, fmt, source);
                     _dev.MasterMixer.AddComponent(_feed);
                     _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
+                    var osDrv = OperatingSystem.IsWindows() ? "WASAPI" : OperatingSystem.IsMacOS() ? "CoreAudio" : "ALSA";
+                    Telemetry = new($"{osDrv} Shared (Fallback)", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), rate, false);
                     return;
                 }
                 catch (Exception e) { lastErr = e; _dev?.Dispose(); _dev = null; _feed = null; }
@@ -182,6 +193,15 @@ public sealed class DeviceOutput : IAudioOutput
         }
         throw lastErr ?? new InvalidOperationException("Failed to initialize audio device.");
     }
+
+    static string FormatLabel(SampleFormat sf, bool dop) => dop ? "24-bit int DoP" : sf switch
+    {
+        SampleFormat.S16 => "16-bit int",
+        SampleFormat.S24 => "24-bit int",
+        SampleFormat.S32 => "32-bit int",
+        SampleFormat.F32 => "32-bit float",
+        _ => sf.ToString()
+    };
 
     static MiniAudioDeviceConfig BuildConfig(AudioOutputMode mode)
     {

@@ -26,6 +26,7 @@ public partial class MainWindow
         Vol.PointerWheelChanged += (_, e) => { Vol.Value += Math.Sign(e.Delta.Y) * .03; e.Handled = true; };
         BDsee.Click += (_, _) => { s.DseeEnabled = !s.DseeEnabled; Lib.MarkDirty(); ReloadCurrentForDsee(); };
         BEq.Click += (_, _) => ShowEq(); BOut.Click += (_, _) => ShowOutputs(); BQueue.Click += (_, _) => ShowQueue();
+        BSignalPath.Click += (_, _) => ShowSignalPath(BSignalPath);
         BLyrics.Click += (_, _) => { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); };
         NowCoverBtn.PointerPressed += (_, e) => { if (Player.Current != null) { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); e.Handled = true; } };
         LyricsView.Bind(this);
@@ -49,17 +50,19 @@ public partial class MainWindow
     {
         // Squared: loudness follows the slider more evenly than raw amplitude.
         var v = Lib.Settings.Muted ? 0 : Lib.Settings.Volume; Player.Pipe.Volume = v * v; MuteIcon.Data = Geo(v == 0 ? "IMute" : "IVolume");
+        UpdateSignalDot();
     }
     internal void ApplyEq()
     {
         var s = Lib.Settings;
         var teq = Player.Current?.EqPreset;
-        if (teq == "__off__") { Player.Pipe.Eq.Set(false, 0, s.EqBands); BEq.Classes.Set("on", false); return; }
+        if (teq == "__off__") { Player.Pipe.Eq.Set(false, 0, s.EqBands); BEq.Classes.Set("on", false); UpdateSignalDot(); return; }
         if (!string.IsNullOrEmpty(teq) && Equalizer.Presets.Concat(s.UserPresets).FirstOrDefault(p => p.Name == teq) is { } tp)
         {
-            Player.Pipe.Eq.Set(true, tp.Pregain, tp.Bands); BEq.Classes.Set("on", true); return;
+            Player.Pipe.Eq.Set(true, tp.Pregain, tp.Bands); BEq.Classes.Set("on", true); UpdateSignalDot(); return;
         }
         Player.Pipe.Eq.Set(s.EqEnabled, s.EqPregain, s.EqBands); BEq.Classes.Set("on", s.EqEnabled);
+        UpdateSignalDot();
     }
     internal void ReloadCurrentForDsee()
     {
@@ -83,6 +86,109 @@ public partial class MainWindow
         if (Player.OutputMode != wantMode) { Player.SetOutputMode(wantMode); s.OutputDevice = null; }
         var wantDsd = s.DsdMode switch { "native" => DsdMode.Native, "dop" => DsdMode.Dop, "pcm" => DsdMode.Pcm, _ => DsdMode.Auto };
         if (Player.DsdMode != wantDsd) Player.SetDsdMode(wantDsd);
+        UpdateSignalDot();
+    }
+    internal static Color SignalColor(SignalQuality q) => q switch
+    {
+        SignalQuality.Lossless => Color.Parse("#A78BFA"),    // Roon Purple
+        SignalQuality.Enhanced => Color.Parse("#38BDF8"),    // Roon Blue
+        SignalQuality.HighQuality => Color.Parse("#34D399"), // Green
+        _ => Color.Parse("#FBBF24")                          // Amber
+    };
+    static string SignalLabel(SignalQuality q) => q switch
+    {
+        SignalQuality.Lossless => L.T("sq_lossless"),
+        SignalQuality.Enhanced => L.T("sq_enhanced"),
+        SignalQuality.HighQuality => L.T("sq_high"),
+        _ => L.T("sq_low")
+    };
+    void UpdateSignalDot()
+    {
+        if (Player.Current == null) { BSignalPath.IsVisible = false; return; }
+        var sp = SignalPath.Build(Player, Lib.Settings);
+        BSignalPath.IsVisible = true;
+        SignalDot.Fill = new SolidColorBrush(SignalColor(sp.Quality));
+        ToolTip.SetTip(BSignalPath, $"{L.T("signalpath")}: {SignalLabel(sp.Quality)}");
+    }
+    internal void ShowSignalPath(Control anchor)
+    {
+        if (Player.Current == null) return;
+        var info = SignalPath.Build(Player, Lib.Settings);
+        var qColor = SignalColor(info.Quality);
+        var qBrush = new SolidColorBrush(qColor);
+
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var badge = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new Avalonia.Controls.Shapes.Ellipse { Width = 9, Height = 9, Fill = qBrush, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = SignalLabel(info.Quality), Foreground = qBrush, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+            }
+        };
+        DockPanel.SetDock(badge, Dock.Right);
+        header.Children.AddRange([badge, new TextBlock { Text = L.T("signalpath"), FontSize = 17, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }]);
+
+        var sub = new TextBlock { Text = info.Summary, FontSize = 12, Classes = { "sec" }, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap };
+        var sep = new Border { Height = 1, Margin = new Thickness(0, 0, 0, 12), [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line") };
+
+        var timeline = new StackPanel { Spacing = 0 };
+        for (var i = 0; i < info.Stages.Count; i++)
+        {
+            var st = info.Stages[i];
+            var stColor = SignalColor(st.Quality);
+            var stBrush = new SolidColorBrush(stColor);
+            var isFirst = i == 0;
+            var isLast = i == info.Stages.Count - 1;
+
+            // Left timeline connector + circular icon badge
+            var rail = new Grid { Width = 38, RowDefinitions = new RowDefinitions("*,Auto,*") };
+            if (!isFirst) rail.Children.Add(new Border { Width = 2, HorizontalAlignment = HorizontalAlignment.Center, [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line") });
+            if (!isLast)
+            {
+                var bot = new Border { Width = 2, HorizontalAlignment = HorizontalAlignment.Center, [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line") };
+                Grid.SetRow(bot, 2); rail.Children.Add(bot);
+            }
+
+            Control iconContent = st.Badge != null
+                ? new TextBlock { Text = st.Badge.Length > 4 ? st.Badge[..4] : st.Badge, FontSize = 9, FontWeight = FontWeight.ExtraBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                : new PathIcon
+                {
+                    Width = 14, Height = 14, Foreground = Brushes.White,
+                    Data = Geo(st.Kind switch { SignalStageKind.Decoder => "INote", SignalStageKind.Dsp => "IEq", SignalStageKind.Mixer => "IQueue", _ => "IOutput" })
+                };
+            var circle = new Border
+            {
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(15),
+                Background = new SolidColorBrush(Color.FromArgb(220, stColor.R, stColor.G, stColor.B)),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Child = iconContent
+            };
+            Grid.SetRow(circle, 1); rail.Children.Add(circle);
+
+            // Right stage title + dot + detail
+            var titleLine = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    new TextBlock { Text = st.Title, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                    new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = stBrush, VerticalAlignment = VerticalAlignment.Center }
+                }
+            };
+            var detail = new TextBlock { Text = st.Detail, FontSize = 12, Classes = { "sec" }, TextWrapping = TextWrapping.Wrap };
+            var textCol = new StackPanel { Spacing = 2, Margin = new Thickness(12, 8, 4, 8), VerticalAlignment = VerticalAlignment.Center, Children = { titleLine, detail } };
+
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+            Grid.SetColumn(textCol, 1);
+            row.Children.AddRange([rail, textCol]);
+            timeline.Children.Add(row);
+        }
+
+        var content = new StackPanel { Width = 360, Margin = new Thickness(4), Children = { header, sub, sep, timeline } };
+        var f = new Flyout { Content = content, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        f.ShowAt(anchor);
     }
     IReadOnlyList<Track>? NextListAfter(Track? last)
     {

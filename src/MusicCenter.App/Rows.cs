@@ -16,32 +16,48 @@ public sealed class TrackRow(Track t, int no, Action<Track> rated) : INotifyProp
     bool _cur; public bool IsCurrent { get => _cur; set { if (_cur == value) return; _cur = value; PropertyChanged?.Invoke(this, CurrentArgs); } }
     public event PropertyChangedEventHandler? PropertyChanged;
 }
-public sealed class Tile { public string Title { get; init; } = ""; public string Sub { get; init; } = ""; public string? Cover { get; init; } public Page Target { get; init; } = null!; public double Width { get; init; } public double Side => Width - 16; public double Radius { get; init; } = 12; }
+public sealed class Tile : INotifyPropertyChanged
+{
+    static readonly PropertyChangedEventArgs SelArgs = new(nameof(IsSelected)), PlayArgs = new(nameof(IsPlaying));
+    public string Title { get; init; } = ""; public string Sub { get; init; } = ""; public string? Cover { get; init; } public Page Target { get; init; } = null!;
+    public IReadOnlyList<Track> Tracks { get; init; } = [];
+    public double Width { get; init; } public double Side => Width - 16; public double Radius { get; init; } = 12;
+    bool _sel; public bool IsSelected { get => _sel; set { if (_sel == value) return; _sel = value; PropertyChanged?.Invoke(this, SelArgs); } }
+    bool _play; public bool IsPlaying { get => _play; set { if (_play == value) return; _play = value; PropertyChanged?.Invoke(this, PlayArgs); } }
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
 public sealed class TileRow { public IReadOnlyList<Tile> Items { get; init; } = []; }
 public sealed class AlbumRow(Album a, int no) : INotifyPropertyChanged
 {
-    static readonly PropertyChangedEventArgs ExpArgs = new(nameof(IsExpanded));
+    static readonly PropertyChangedEventArgs ExpArgs = new(nameof(IsExpanded)), CurArgs = new(nameof(IsCurrent));
     public Album A => a; public int No => no;
     public string Title => a.Title == "" ? L.T("unknownalbum") : a.Title;
     public string Artist => a.IsCompilation ? L.T("various") : a.Artist == "" ? L.T("unknownartist") : a.Artist;
     public string Info => (a.Year > 0 ? $"{a.Year} · " : "") + L.F("nsongs", a.Tracks.Count);
     bool _exp; public bool IsExpanded { get => _exp; set { if (_exp == value) return; _exp = value; PropertyChanged?.Invoke(this, ExpArgs); } }
+    bool _cur; public bool IsCurrent { get => _cur; set { if (_cur == value) return; _cur = value; PropertyChanged?.Invoke(this, CurArgs); } }
     public event PropertyChangedEventHandler? PropertyChanged;
 }
-public sealed class ArtistRow(Artist ar, int no)
+public sealed class ArtistRow(Artist ar, int no) : INotifyPropertyChanged
 {
+    static readonly PropertyChangedEventArgs CurArgs = new(nameof(IsCurrent));
     public Artist Ar => ar; public int No => no;
     public string Name => ar.Name == "" ? L.T("unknownartist") : ar.Name;
     public string Info => $"{L.F("nalbums", ar.Albums.Count)} · {L.F("nsongs", ar.Tracks.Count)}";
     public string Length => Fmt.Time(ar.Tracks.Sum(t => t.Duration));
+    bool _cur; public bool IsCurrent { get => _cur; set { if (_cur == value) return; _cur = value; PropertyChanged?.Invoke(this, CurArgs); } }
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
-public sealed class SubTrackRow(Album album, Track t, int no)
+public sealed class SubTrackRow(Album album, Track t, int no) : INotifyPropertyChanged
 {
+    static readonly PropertyChangedEventArgs CurArgs = new(nameof(IsCurrent));
     public Album Album => album; public Track T => t; public int No => no;
     public string Title => t.DisplayTitle;
     public string Artist => t.Artist == "" ? L.T("unknownartist") : t.Artist;
     public string Format => Fmt.Format(t);
     public string Length => Fmt.Time(t.Duration);
+    bool _cur; public bool IsCurrent { get => _cur; set { if (_cur == value) return; _cur = value; PropertyChanged?.Invoke(this, CurArgs); } }
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 public sealed record Page(string Kind, string Arg = "");
 

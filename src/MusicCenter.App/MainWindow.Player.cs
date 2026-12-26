@@ -90,6 +90,13 @@ public partial class MainWindow
         var rt = L.T("repeat" + (int)Player.Repeat); ToolTip.SetTip(BRepeat, rt); Avalonia.Automation.AutomationProperties.SetName(BRepeat, rt);
         _setting = true; Seek.Maximum = Math.Max(1, t?.Duration ?? 1); Seek.IsEnabled = t != null; _setting = false;
         foreach (var r in _rows) r.IsCurrent = r.T == t;
+        foreach (var item in _listItems)
+        {
+            if (item is AlbumRow ar) ar.IsCurrent = t != null && ar.A.Tracks.Contains(t);
+            else if (item is ArtistRow art) art.IsCurrent = t != null && art.Ar.Tracks.Contains(t);
+            else if (item is SubTrackRow st) st.IsCurrent = st.T == t;
+        }
+        foreach (var tile in _laidOutTiles) tile.IsPlaying = t != null && tile.Tracks.Contains(t);
         if (Player.Playing) _tick.Start(); else _tick.Stop(); UpdateTime();
     }
     void UpdateTime()

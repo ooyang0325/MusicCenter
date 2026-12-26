@@ -3,7 +3,7 @@
   <DockPanel>
     <NativeMenuBar DockPanel.Dock="Top" />
     <!-- player -->
-    <Border DockPanel.Dock="Top" Height="80" Classes="glass" Margin="8,8,8,0">
+    <Border DockPanel.Dock="Top" Height="80" Classes="dock-top">
       <Grid RowDefinitions="*,18">
         <Grid ColumnDefinitions="242,*,Auto">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="0,8,0,0">
@@ -42,9 +42,9 @@
       </Grid>
     </Border>
     <!-- sidebar -->
-    <Border DockPanel.Dock="Left" Width="234" Classes="glass" Margin="8">
+    <Border DockPanel.Dock="Left" Width="236" Classes="dock-left">
       <DockPanel>
-        <TextBox Name="Search" Classes="search" DockPanel.Dock="Top" Margin="10,10,10,4" PlaceholderText="{a:T search}" AutomationProperties.Name="{a:T search}" />
+        <TextBox Name="Search" Classes="search" DockPanel.Dock="Top" Margin="10,12,12,6" PlaceholderText="{a:T search}" AutomationProperties.Name="{a:T search}" />
         <ListBox Name="Nav" Classes="nav" SelectionMode="Single">
           <ListBox.ItemTemplate><DataTemplate x:DataType="a:NavItem">
             <Panel>

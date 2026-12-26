@@ -298,6 +298,15 @@ internal sealed class WasapiDopOutput : IDisposable
                 }
 
                 var sharedFallback = QuerySharedMixFormatWin(deviceName)?.SampleRate ?? 48000;
+                // Internal laptop SoundWire / Intel SST smart-amp speakers and Bluetooth endpoints
+                // often report S_OK for up to 192 kHz on their virtual driver pin even though the
+                // physical speaker DSP is fixed to the device's mix/device format (typically 48 kHz).
+                var bus = ReadStringProp(devPtr, ref PKEY_Device_EnumeratorName) ?? "";
+                if (bus.Equals("SOUNDWIRE", StringComparison.OrdinalIgnoreCase)
+                    || bus.Equals("INTELAUDIO", StringComparison.OrdinalIgnoreCase)
+                    || bus.StartsWith("BTH", StringComparison.OrdinalIgnoreCase))
+                    return sharedFallback;
+
                 return DeviceOutput.RankRates(desiredRate, Supports, sharedFallback);
             }
             finally

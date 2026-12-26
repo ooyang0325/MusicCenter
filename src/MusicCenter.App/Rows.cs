@@ -75,7 +75,7 @@ public sealed class Tile : INotifyPropertyChanged
     static readonly PropertyChangedEventArgs SelArgs = new(nameof(IsSelected)), PlayArgs = new(nameof(IsPlaying));
     public string Title { get; init; } = ""; public string Sub { get; init; } = ""; public string? Cover { get; init; } public Page Target { get; init; } = null!;
     public IReadOnlyList<Track> Tracks { get; init; } = [];
-    public double Width { get; init; } public double Side => Width - 16; public double Radius { get; init; } = 12;
+    public double Width { get; init; } public double BoxWidth => Math.Max(64, Width - 8); public double Side => Math.Max(40, BoxWidth - 16); public double Radius { get; init; } = 12;
     bool _sel; public bool IsSelected { get => _sel; set { if (_sel == value) return; _sel = value; PropertyChanged?.Invoke(this, SelArgs); } }
     bool _play; public bool IsPlaying { get => _play; set { if (_play == value) return; _play = value; PropertyChanged?.Invoke(this, PlayArgs); } }
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -140,12 +140,12 @@
             <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow"><a:TrackRowControl /></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
         </DockPanel>
-        <ListBox Name="Tiles" Classes="tiles" IsVisible="False" Padding="12,0">
+        <ListBox Name="Tiles" Classes="tiles" IsVisible="False" Padding="12,6">
           <ListBox.ItemTemplate><DataTemplate x:DataType="a:TileRow">
             <ItemsControl ItemsSource="{Binding Items}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="a:Tile">
-                <Border Classes="tile" Classes.selected="{Binding IsSelected}" Width="{Binding Width}" PointerPressed="OnTilePressed" DoubleTapped="OnTileDoubleTapped" Cursor="Hand">
+                <Border Classes="tile" Classes.selected="{Binding IsSelected}" Width="{Binding BoxWidth}" PointerPressed="OnTilePressed" DoubleTapped="OnTileDoubleTapped" Cursor="Hand">
                   <StackPanel Spacing="2">
                     <Panel Width="{Binding Side}" Height="{Binding Side}" Margin="0,0,0,6">
                       <a:CoverImage Source="{Binding Cover}" Width="{Binding Side}" Height="{Binding Side}" Radius="{Binding Radius}" Decode="480" />

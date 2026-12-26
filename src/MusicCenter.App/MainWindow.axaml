@@ -26,6 +26,7 @@
             <Button Name="BDsee" Classes="icon" ToolTip.Tip="{a:T dsee}" AutomationProperties.Name="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" /></Button>
             <Button Name="BEq" Classes="icon" ToolTip.Tip="{a:T eq}" AutomationProperties.Name="{a:T eq}"><PathIcon Data="{StaticResource IEq}" /></Button>
             <Button Name="BOut" Classes="icon" ToolTip.Tip="{a:T output}" AutomationProperties.Name="{a:T output}"><PathIcon Data="{StaticResource IOutput}" /></Button>
+            <Button Name="BLyrics" Classes="icon" ToolTip.Tip="{a:T lyrics}" AutomationProperties.Name="{a:T lyrics}"><PathIcon Data="{StaticResource ILyrics}" /></Button>
             <Button Name="BQueue" Classes="icon" ToolTip.Tip="{a:T queue}" AutomationProperties.Name="{a:T queue}"><PathIcon Data="{StaticResource IQueue}" /></Button>
             <Button Name="BMute" Classes="icon" ToolTip.Tip="{a:T volume}" AutomationProperties.Name="{a:T volume}"><PathIcon Name="MuteIcon" Data="{StaticResource IVolume}" /></Button>
             <Slider Name="Vol" Classes="seek" Width="96" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" AutomationProperties.Name="{a:T volume}" />
@@ -219,6 +220,8 @@
       </StackPanel>
     </Panel>
   </DockPanel>
+  <!-- full-window Apple Music-style rolling lyrics overlay -->
+  <a:LyricsOverlay x:Name="LyricsView" IsVisible="False" />
   <!-- floating status toast -->
   <Border Name="StatusBar" Classes="glass" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="20" MinWidth="420" MaxWidth="640" IsVisible="False">
     <Grid ColumnDefinitions="*,180,Auto" Height="44" Margin="16,0,10,0">

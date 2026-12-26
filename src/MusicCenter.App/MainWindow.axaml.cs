@@ -387,6 +387,7 @@ public partial class MainWindow : Window
     }
     void OnKey(object? s, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && LyricsView.IsVisible) { LyricsView.Hide(); e.Handled = true; return; }
         if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None && FocusManager?.GetFocusedElement() is not (TextBox or Button)) { Player.Toggle(); e.Handled = true; }
         else if (e.Key == Key.MediaPlayPause) { Player.Toggle(); e.Handled = true; } else if (e.Key == Key.MediaNextTrack) { Player.Next(); e.Handled = true; } else if (e.Key == Key.MediaPreviousTrack) { Player.Previous(); e.Handled = true; }
     }

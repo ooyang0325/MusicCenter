@@ -153,6 +153,8 @@ public static class L
         ["devicetone"] = ["12 TONE 分析裝置歌曲", "12 TONE Analyze Device", "機器内の曲を12音解析"],
         ["devicetonerunning"] = ["正在檢查與分析 {0} / {1}：{2}", "Checking & analysing {0} / {1}: {2}", "確認・解析中 {0} / {1}：{2}"],
         ["devicetonedone"] = ["裝置 12 TONE 分析完成：新分析 {0} 首、已有資料 {1} 首、不支援 {2} 首、失敗 {3} 首", "Device 12 TONE complete: {0} analysed, {1} already done, {2} unsupported, {3} failed", "機器の12音解析完了：新規 {0}曲、解析済み {1}曲、非対応 {2}曲、失敗 {3}曲"],
+        ["lyrics"] = ["歌詞", "Lyrics", "歌詞"],
+        ["nolyrics"] = ["此歌曲沒有內嵌歌詞", "No embedded lyrics for this song", "この曲に埋め込み歌詞はありません"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

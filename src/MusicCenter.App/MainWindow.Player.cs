@@ -26,6 +26,11 @@ public partial class MainWindow
         Vol.PointerWheelChanged += (_, e) => { Vol.Value += Math.Sign(e.Delta.Y) * .03; e.Handled = true; };
         BDsee.Click += (_, _) => { s.DseeEnabled = !s.DseeEnabled; Lib.MarkDirty(); ReloadCurrentForDsee(); };
         BEq.Click += (_, _) => ShowEq(); BOut.Click += (_, _) => ShowOutputs(); BQueue.Click += (_, _) => ShowQueue();
+        BLyrics.Click += (_, _) => { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); };
+        NowCover.Cursor = new Cursor(StandardCursorType.Hand);
+        NowCover.PointerPressed += (_, e) => { if (Player.Current != null) { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); e.Handled = true; } };
+        LyricsView.Bind(this);
+        LyricsView.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) BLyrics.Classes.Set("on", LyricsView.IsVisible); };
         NowPlaying.DoubleTapped += (_, _) => { if (Player.Current is { } t) GoAlbum(t); };
 
         Seek.AddHandler(PointerPressedEvent, (_, _) => _dragging = true, RoutingStrategies.Tunnel);
@@ -38,6 +43,8 @@ public partial class MainWindow
         Player.Failed += (t, m) => Status(L.F("cannotplay", t.DisplayTitle, m));
         _tick.Tick += (_, _) => { if (WindowState != WindowState.Minimized) UpdateTime(); }; PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) UpdateTime(); }; UpdateNow();
     }
+    internal void SetShufflePublic(bool on) => SetShuffle(on);
+    internal void ApplyVolumePublic() { Vol.Value = Lib.Settings.Volume; ApplyVolume(); }
     void SetShuffle(bool on) { Player.SetShuffle(on); Lib.Settings.Shuffle = on; Lib.MarkDirty(); }
     void ApplyVolume()
     {

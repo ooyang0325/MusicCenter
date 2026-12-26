@@ -397,4 +397,34 @@ public class NewFeaturesTests
         Assert.Equal(1, res.Unsupported);
         Assert.Equal(0, res.Failed);
     }
+
+    [Fact]
+    public void LyricsReadsEmbeddedFlacLrcAndWordTimestamps()
+    {
+        using var d = new Temp();
+        var flac = d.Fx("hr.flac", "with-lrc.flac");
+        const string lrc = "[offset:0]\n[00:05.50]<00:05.50>Let's <00:06.10>catch a movie\n[00:10.00][00:25.00]Cruel world\n";
+        using (var f = TagLib.File.Create(flac))
+        {
+            f.Tag.Lyrics = lrc;
+            f.Save();
+        }
+
+        var doc = Lyrics.ReadFromFile(flac);
+        Assert.NotNull(doc);
+        Assert.True(doc!.Synced);
+        Assert.Equal(3, doc.Lines.Count);
+        Assert.Equal(5.50, doc.Lines[0].Time, 2);
+        Assert.Equal("Let's catch a movie", doc.Lines[0].Text);
+        Assert.NotNull(doc.Lines[0].Words);
+        Assert.Equal(2, doc.Lines[0].Words!.Count);
+        Assert.Equal(10.0, doc.Lines[1].Time, 2);
+        Assert.Equal("Cruel world", doc.Lines[1].Text);
+        Assert.Equal(25.0, doc.Lines[2].Time, 2);
+
+        Assert.Equal(-1, Lyrics.ActiveIndex(doc.Lines, 2.0));
+        Assert.Equal(0, Lyrics.ActiveIndex(doc.Lines, 6.0));
+        Assert.Equal(1, Lyrics.ActiveIndex(doc.Lines, 12.0));
+        Assert.Equal(2, Lyrics.ActiveIndex(doc.Lines, 30.0));
+    }
 }

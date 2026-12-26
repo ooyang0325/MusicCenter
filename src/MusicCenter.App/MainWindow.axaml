@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="using:MusicCenter.App" x:Class="MusicCenter.App.MainWindow"
         Title="Music Center" Icon="avares://MusicCenter/Assets/icon.png" Width="1280" Height="830" MinWidth="962" MinHeight="640" WindowStartupLocation="CenterScreen" TransparencyLevelHint="AcrylicBlur, None" DragDrop.AllowDrop="True">
+  <Panel>
   <DockPanel>
     <NativeMenuBar DockPanel.Dock="Top" />
     <!-- player -->
@@ -31,14 +32,6 @@
           </StackPanel>
         </Grid>
         <Slider Grid.Row="1" Name="Seek" Classes="seek" Minimum="0" Maximum="1" LargeChange="10" SmallChange="5" VerticalAlignment="Center" Margin="18,0" IsEnabled="False" AutomationProperties.Name="{a:T length}" />
-      </Grid>
-    </Border>
-    <!-- status -->
-    <Border Name="StatusBar" DockPanel.Dock="Bottom" Classes="glass" Margin="8,0,8,8" IsVisible="False">
-      <Grid ColumnDefinitions="*,220,Auto" Height="42" Margin="16,0,8,0">
-        <TextBlock Name="StatusText" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
-        <ProgressBar Name="StatusProgress" Grid.Column="1" VerticalAlignment="Center" Margin="12,0" MinWidth="0" />
-        <Button Name="StatusCancel" Grid.Column="2" Content="{a:T cancel}" FontSize="12" Padding="12,3" MinHeight="26" />
       </Grid>
     </Border>
     <!-- sidebar -->
@@ -139,4 +132,13 @@
       </StackPanel>
     </Panel>
   </DockPanel>
+  <!-- floating status toast -->
+  <Border Name="StatusBar" Classes="glass" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="20" MinWidth="420" MaxWidth="640" IsVisible="False">
+    <Grid ColumnDefinitions="*,180,Auto" Height="44" Margin="16,0,10,0">
+      <TextBlock Name="StatusText" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
+      <ProgressBar Name="StatusProgress" Grid.Column="1" VerticalAlignment="Center" Margin="12,0" MinWidth="0" />
+      <Button Name="StatusCancel" Grid.Column="2" Content="{a:T cancel}" FontSize="12" Padding="12,3" MinHeight="26" />
+    </Grid>
+  </Border>
+  </Panel>
 </Window>

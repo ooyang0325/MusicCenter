@@ -16,7 +16,7 @@ public partial class MainWindow : Window
 {
     internal readonly Library Lib; internal readonly Player Player;
     readonly ObservableCollection<NavItem> _nav = []; readonly Stack<Page> _back = [];
-    Page _page = new("songs"); ObservableCollection<TrackRow> _rows = []; string? _sort; bool _desc; NavItem? _navSel;
+    Page _page = new("songs"); ObservableCollection<TrackRow> _rows = []; string? _sort; bool _desc; NavItem? _navSel; string? _headArtist;
     readonly List<Device> _devices = []; readonly List<string> _manual = []; readonly Dictionary<string, List<Track>> _deviceTracks = [];
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) }, _save = new() { Interval = TimeSpan.FromSeconds(4) }, _devTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     readonly FolderWatch _watch; List<Tile> _tiles = []; double _tileWidth;
@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (_tiles.Count > 0) PlayTracks(AllShown(), 0); };
         BShuffleAll.Click += (_, _) => { var l = AllShown(); if (l.Count == 0) return; if (!Player.Shuffle) SetShuffle(true); PlayTracks(l, Random.Shared.Next(l.Count)); };
         BMore.Click += (_, _) => { if (_page.Kind == "device") { _manual.Remove(_page.Arg); PollDevices(); Go(new("songs")); } else if (_page.Kind == "album") Lookup(_rows.Select(r => r.T).ToList()); };
+        HeadSub.PointerPressed += (_, _) => { if (_headArtist != null) Go(new("artist", _headArtist)); };
         BViewGrid.Click += (_, _) => { if (Lib.Settings.AlbumListView) { Lib.Settings.AlbumListView = false; Lib.MarkDirty(); Show(_page, true); } };
         BViewList.Click += (_, _) => { if (!Lib.Settings.AlbumListView) { Lib.Settings.AlbumListView = true; Lib.MarkDirty(); Show(_page, true); } };
         AlbumList.DoubleTapped += (_, e) => { if ((e.Source as Control)?.DataContext is AlbumRow r) Go(new("album", r.A.Key)); };
@@ -124,7 +125,7 @@ public partial class MainWindow : Window
         var selected = scrollTop ? null : Selected().Select(t => t.Id).ToHashSet();
         var animate = scrollTop && _shown && _page != p;
         _page = p; SyncNav();
-        IReadOnlyList<Track> tracks = []; _tiles = []; string title = "", sub = "", info = ""; string? cover = null; var tiles = false; var albumList = false; var showCover = false; BMore.IsVisible = false; ViewToggle.IsVisible = false;
+        IReadOnlyList<Track> tracks = []; _tiles = []; string title = "", sub = "", info = ""; string? cover = null; var tiles = false; var albumList = false; var showCover = false; BMore.IsVisible = false; ViewToggle.IsVisible = false; _headArtist = null;
         switch (p.Kind)
         {
             case "songs": tracks = Lib.Tracks.OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.T("songs"); break;
@@ -141,7 +142,9 @@ public partial class MainWindow : Window
                 _tiles = Lib.Artists.Select(a => new Tile { Title = Or(a.Name, "unknownartist"), Sub = $"{L.F("nalbums", a.Albums.Count)} · {L.F("nsongs", a.Tracks.Count)}", Cover = a.Cover, Target = new("artist", a.Name), Radius = 200 }).ToList(); break;
             case "album":
                 if (Lib.Albums.FirstOrDefault(a => a.Key == p.Arg) is not { } al) { Leave("albums"); return; }
-                tracks = al.Tracks; title = Or(al.Title, "unknownalbum"); sub = AlbumArtist(al) + (al.Year > 0 ? $" · {al.Year}" : ""); cover = al.Cover; showCover = true; BMore.IsVisible = true; BMore.Content = L.T("searchalbum"); break;
+                tracks = al.Tracks; title = Or(al.Title, "unknownalbum"); sub = AlbumArtist(al) + (al.Year > 0 ? $" · {al.Year}" : ""); cover = al.Cover; showCover = true; BMore.IsVisible = true; BMore.Content = L.T("searchalbum");
+                if (!al.IsCompilation && al.Artist != "") _headArtist = Lib.Artists.FirstOrDefault(a => string.Equals(a.Name, al.Artist, StringComparison.CurrentCultureIgnoreCase))?.Name;
+                break;
             case "artist":
                 if (Lib.Artists.FirstOrDefault(a => a.Name == p.Arg) is not { } ar) { Leave("artists"); return; }
                 tracks = ar.Tracks; title = Or(ar.Name, "unknownartist"); sub = L.F("nalbums", ar.Albums.Count); cover = ar.Cover; showCover = true; break;
@@ -172,7 +175,7 @@ public partial class MainWindow : Window
         foreach (var b in Heads.Children.OfType<Button>()) b.Content = L.T((string)b.Tag!) + ((string)b.Tag! == _sort ? _desc ? " ▾" : " ▴" : "");
         var cur = Player.Current; var useNo = p.Kind == "album" && _sort == null;
         _rows = tiles || albumList ? [] : new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, useNo && t.TrackNo > 0 ? t.TrackNo : i + 1, _ => Lib.MarkDirty()) { IsCurrent = t == cur }));
-        HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Source = cover;
+        HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadSub.Cursor = _headArtist != null ? new Cursor(StandardCursorType.Hand) : Cursor.Default; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Source = cover;
         BBack.IsVisible = _back.Count > 0; TrackPane.IsVisible = !tiles && !albumList; Tiles.IsVisible = tiles; AlbumList.IsVisible = albumList;
         AlbumList.ItemsSource = albumList ? Lib.Albums.Select((a, i) => new AlbumRow(a, i + 1)).ToList() : null;
         var off = Tracks.Scroll?.Offset;

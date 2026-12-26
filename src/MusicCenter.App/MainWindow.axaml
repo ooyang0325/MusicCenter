@@ -14,15 +14,20 @@
             <Button Name="BNext" Classes="icon" ToolTip.Tip="{a:T next}" AutomationProperties.Name="{a:T next}"><PathIcon Data="{StaticResource INext}" /></Button>
             <Button Name="BRepeat" Classes="icon"><Panel><PathIcon Data="{StaticResource IRepeat}" Width="17" Height="17" /><TextBlock Name="RepeatOne" Text="1" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-5,0" IsVisible="False" /></Panel></Button>
           </StackPanel>
-          <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="10,8,18,0" Name="NowPlaying" Background="Transparent">
+          <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="10,8,12,0" Name="NowPlaying" Background="Transparent" ClipToBounds="True">
             <Panel Name="NowCoverBtn" Classes="now-cover" Width="46" Height="46" VerticalAlignment="Center" Cursor="Hand" ToolTip.Tip="{a:T lyrics}">
               <a:CoverImage x:Name="NowCover" Width="46" Height="46" Radius="6" Decode="96" />
               <Border Classes="now-cover-hint" CornerRadius="6" Background="#88000000" IsHitTestVisible="False">
                 <PathIcon Data="{StaticResource ILyrics}" Width="18" Height="18" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
             </Panel>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0" Spacing="2">
-              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Name="NowTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><Button Name="BSignalPath" Classes="icon" Width="22" Height="22" IsVisible="False" ToolTip.Tip="{a:T signalpath}" AutomationProperties.Name="{a:T signalpath}"><Ellipse Name="SignalDot" Width="10" Height="10" /></Button><Border Name="NowHr" Classes="hr" IsVisible="False"><TextBlock Text="Hi-Res" /></Border><Border Name="NowDsee" Classes="dsee" IsVisible="False" ToolTip.Tip="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" Width="13" Height="13" Foreground="#E7C96B" /></Border></StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0" Spacing="2" ClipToBounds="True">
+              <Grid ColumnDefinitions="*,Auto,Auto,Auto" HorizontalAlignment="Left">
+                <TextBlock Name="NowTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Name="BSignalPath" Classes="icon" Width="22" Height="22" Margin="6,0,0,0" IsVisible="False" ToolTip.Tip="{a:T signalpath}" AutomationProperties.Name="{a:T signalpath}"><Ellipse Name="SignalDot" Width="10" Height="10" /></Button>
+                <Border Grid.Column="2" Name="NowHr" Classes="hr" Margin="6,0,0,0" IsVisible="False"><TextBlock Text="Hi-Res" /></Border>
+                <Border Grid.Column="3" Name="NowDsee" Classes="dsee" Margin="6,0,0,0" IsVisible="False" ToolTip.Tip="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" Width="13" Height="13" Foreground="#E7C96B" /></Border>
+              </Grid>
               <TextBlock Name="NowSub" Classes="sec" FontSize="13" TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </Grid>
@@ -135,7 +140,7 @@
               </StackPanel>
             </ScrollViewer>
           </Border>
-          <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+          <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple" ClipToBounds="True" ScrollViewer.HorizontalScrollBarVisibility="Auto">
             <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
             <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow"><a:TrackRowControl /></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
@@ -159,7 +164,7 @@
             </ItemsControl>
           </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
-        <ListBox Name="AlbumList" Classes="tracks" IsVisible="False" SelectionMode="Single">
+        <ListBox Name="AlbumList" Classes="tracks" IsVisible="False" ClipToBounds="True" SelectionMode="Single">
           <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.DataTemplates>
             <DataTemplate x:DataType="a:AlbumRow">

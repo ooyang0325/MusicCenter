@@ -244,7 +244,7 @@ public partial class MainWindow
         NowTitle.Text = t?.DisplayTitle ?? "";
         var dsdTag = Player.ActiveDsdKind is { } dk ? $" · {dk}" : "";
         NowSub.Text = t == null ? "" : Or(t.Artist, "unknownartist") + (t.Album != "" ? " — " + t.Album : "") + dsdTag; NowHr.IsVisible = t?.IsHiRes == true; NowDsee.IsVisible = Player.DseeActive; NowCover.Source = t?.Cover; NowCoverBtn.Classes.Set("has-track", t != null); BDsee.Classes.Set("on", Lib.Settings.DseeEnabled);
-        NowTitle.MaxWidth = Math.Max(120, ClientSize.Width - 760);
+        NowTitle.MaxWidth = double.PositiveInfinity;
         Title = t == null ? "Music Center" : $"{t.DisplayTitle} – {Or(t.Artist, "unknownartist")}";
         BShuffle.Classes.Set("on", Player.Shuffle); BRepeat.Classes.Set("on", Player.Repeat != RepeatMode.Off); RepeatOne.IsVisible = Player.Repeat == RepeatMode.One;
         var rt = L.T("repeat" + (int)Player.Repeat); ToolTip.SetTip(BRepeat, rt); Avalonia.Automation.AutomationProperties.SetName(BRepeat, rt);

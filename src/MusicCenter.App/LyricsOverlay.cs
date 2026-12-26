@@ -141,24 +141,29 @@ public sealed class LyricsOverlay : UserControl
 
         _elapsed = new TextBlock { FontSize = 12, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], VerticalAlignment = VerticalAlignment.Center };
         _remaining = new TextBlock { FontSize = 12, LineHeight = 18, Foreground = new SolidColorBrush(Color.Parse("#A6FFFFFF")), FontFeatures = [new FontFeature { Tag = "tnum" }], HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        _audioSpec = new TextBlock { FontSize = 12, LineHeight = 18, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#E6FFFFFF")), LetterSpacing = 0.3 };
+        _audioSpec = new TextBlock { FontSize = 12, LineHeight = 18, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#E6FFFFFF")), LetterSpacing = 0.3, TextTrimming = TextTrimming.CharacterEllipsis };
         _specDot = new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
+        var specGap = new Border { Width = 6 };
+        DockPanel.SetDock(_specDot, Dock.Left);
+        DockPanel.SetDock(specGap, Dock.Left);
         _specBadge = new Border
         {
             Background = new SolidColorBrush(Color.Parse("#24FFFFFF")),
             BorderBrush = new SolidColorBrush(Color.Parse("#38FFFFFF")),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(8, 2),
+            Padding = new Thickness(10, 3),
+            Margin = new Thickness(0, 6, 0, 14),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Cursor = new Cursor(StandardCursorType.Hand),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _specDot, _audioSpec } }
+            Child = new DockPanel { Children = { _specDot, specGap, _audioSpec } }
         };
         _specBadge.PointerPressed += (_, e) => { _host?.ShowSignalPath(_specBadge); e.Handled = true; };
-        var timeSpecGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(4, 6, 4, 14) };
-        Grid.SetColumn(_specBadge, 1); Grid.SetColumn(_remaining, 2);
-        timeSpecGrid.Children.AddRange([_elapsed, _specBadge, _remaining]);
+        var timeRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(4, 4, 4, 0) };
+        Grid.SetColumn(_remaining, 1);
+        timeRow.Children.AddRange([_elapsed, _remaining]);
+        var timeSpecGrid = new StackPanel { Children = { timeRow, _specBadge } };
 
         _bShuffle = IconBtn("IShuffle", 16, () => { if (_host != null) _host.SetShufflePublic(!_host.Player.Shuffle); });
         var bPrev = IconBtn("IPrev", 22, () => _host?.Player.Previous());

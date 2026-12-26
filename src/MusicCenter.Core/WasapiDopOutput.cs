@@ -12,6 +12,10 @@ internal sealed class WasapiDopOutput : IDisposable
     [DllImport("ole32")] static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, uint ctx, ref Guid iid, out IntPtr ppv);
     [DllImport("ole32")] static extern void CoTaskMemFree(IntPtr pv);
     [DllImport("ole32")] static extern int PropVariantClear(ref PROPVARIANT pvar);
+    [DllImport("kernel32", SetLastError = true)] static extern IntPtr CreateEventW(IntPtr attr, bool manualReset, bool initialState, string? name);
+    [DllImport("kernel32")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);
+    [DllImport("kernel32")] static extern bool SetEvent(IntPtr handle);
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr handle);
 
     static Guid CLSID_MMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     static Guid IID_IMMDeviceEnumerator = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
@@ -48,6 +52,7 @@ internal sealed class WasapiDopOutput : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPeriod(IntPtr t, out long defPer, out long minPer);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetMixFormat(IntPtr t, out IntPtr fmt);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DVoidCall(IntPtr t);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DSetEvent(IntPtr t, IntPtr hEvent);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetService(IntPtr t, ref Guid iid, out IntPtr ppv);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBuffer(IntPtr t, uint frames, out IntPtr data);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DReleaseBuffer(IntPtr t, uint frames, uint flags);
@@ -55,7 +60,7 @@ internal sealed class WasapiDopOutput : IDisposable
     static T V<T>(IntPtr o, int slot) where T : class
         => (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(o), slot * IntPtr.Size), typeof(T));
 
-    IntPtr _client, _render;
+    IntPtr _client, _render, _event;
     uint _bufFrames;
     int _bitsPerSample, _validBits; // container (16/24/32), valid (16/24/32)
     bool _isDop;
@@ -118,7 +123,7 @@ internal sealed class WasapiDopOutput : IDisposable
             if (hr < 0 || _client == IntPtr.Zero) throw new InvalidOperationException($"IAudioClient Activate failed (0x{hr:X8}).");
 
             V<DGetPeriod>(_client, 9)(_client, out long defPer, out _);
-            long bufDur = Math.Max(defPer * 3, 300_000); // >= 30 ms
+            long period = defPer > 0 ? defPer : 100_000; // default device period (~10 ms)
 
             (int bits, int valid)[] candidates = dop
                 ? [(32, 24), (32, 32), (24, 24)]
@@ -129,7 +134,9 @@ internal sealed class WasapiDopOutput : IDisposable
                     _ => [(32, 32), (32, 24), (24, 24), (16, 16)]
                 };
             int initHr = -1;
+            const uint AUDCLNT_STREAMFLAGS_EVENTCALLBACK = 0x00040000;
             const int AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED = unchecked((int)0x88890019);
+            var isSupp = V<DIsFormatSupported>(_client, 7);
             IntPtr wfxPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEFORMATEXTENSIBLE>());
             try
             {
@@ -150,16 +157,21 @@ internal sealed class WasapiDopOutput : IDisposable
                         SubFormat = KSDATAFORMAT_SUBTYPE_PCM,
                     };
                     Marshal.StructureToPtr(wfx, wfxPtr, false);
-                    initHr = V<DInit>(_client, 3)(_client, 1 /* AUDCLNT_SHAREMODE_EXCLUSIVE */, 0, bufDur, 0, wfxPtr, IntPtr.Zero);
+                    if (isSupp(_client, 1, wfxPtr, IntPtr.Zero) != 0) continue;
+                    // Event-driven Exclusive: hnsBufferDuration == hnsPeriodicity == hardware period
+                    initHr = V<DInit>(_client, 3)(_client, 1 /* AUDCLNT_SHAREMODE_EXCLUSIVE */, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, period, period, wfxPtr, IntPtr.Zero);
                     if (initHr == AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED)
                     {
                         V<DGetBufSize>(_client, 4)(_client, out uint alignedFrames);
                         long alignedDur = (long)(10_000_000.0 * alignedFrames / rate + 0.5);
                         Marshal.Release(_client); _client = IntPtr.Zero;
                         if (V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 1, IntPtr.Zero, out _client) >= 0 && _client != IntPtr.Zero)
-                            initHr = V<DInit>(_client, 3)(_client, 1, 0, alignedDur, 0, wfxPtr, IntPtr.Zero);
+                            initHr = V<DInit>(_client, 3)(_client, 1, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, alignedDur, alignedDur, wfxPtr, IntPtr.Zero);
                     }
                     if (initHr >= 0) { _bitsPerSample = bits; _validBits = valid; break; }
+                    if (_client != IntPtr.Zero) { Marshal.Release(_client); _client = IntPtr.Zero; }
+                    if (V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 1, IntPtr.Zero, out _client) < 0 || _client == IntPtr.Zero) break;
+                    isSupp = V<DIsFormatSupported>(_client, 7);
                 }
             }
             finally { Marshal.FreeHGlobal(wfxPtr); }
@@ -168,6 +180,13 @@ internal sealed class WasapiDopOutput : IDisposable
             {
                 Close();
                 throw new InvalidOperationException($"WASAPI Exclusive {(dop ? "DoP" : "PCM")} init failed at {rate} Hz (0x{initHr:X8}).");
+            }
+
+            _event = CreateEventW(IntPtr.Zero, false, false, null);
+            if (_event == IntPtr.Zero || V<DSetEvent>(_client, 13)(_client, _event) < 0)
+            {
+                Close();
+                throw new InvalidOperationException("WASAPI SetEventHandle failed.");
             }
         }
         finally
@@ -278,7 +297,8 @@ internal sealed class WasapiDopOutput : IDisposable
                     finally { Marshal.FreeHGlobal(ptr); }
                 }
 
-                return DeviceOutput.RankRates(desiredRate, Supports);
+                var sharedFallback = QuerySharedMixFormatWin(deviceName)?.SampleRate ?? 48000;
+                return DeviceOutput.RankRates(desiredRate, Supports, sharedFallback);
             }
             finally
             {
@@ -411,16 +431,20 @@ internal sealed class WasapiDopOutput : IDisposable
     public void Start()
     {
         if (_client == IntPtr.Zero || _running) return;
+        // Pre-fill initial buffer with silence before starting event-driven exclusive DMA
+        if (V<DGetBuffer>(_render, 3)(_render, _bufFrames, out IntPtr pre) >= 0 && pre != IntPtr.Zero)
+            V<DReleaseBuffer>(_render, 4)(_render, _bufFrames, 2 /* AUDCLNT_BUFFERFLAGS_SILENT */);
         _stop = false; _running = true;
-        V<DVoidCall>(_client, 10)(_client);
-        _thread = new Thread(Run) { IsBackground = true, Name = "wasapi-dop", Priority = ThreadPriority.AboveNormal };
+        _thread = new Thread(Run) { IsBackground = true, Name = "wasapi-exclusive", Priority = ThreadPriority.Highest };
         _thread.Start();
+        V<DVoidCall>(_client, 10)(_client);
     }
 
     public void Pause()
     {
         if (!_running) return;
         _running = false; _stop = true;
+        if (_event != IntPtr.Zero) SetEvent(_event);
         _thread?.Join(500);
         _thread = null;
         if (_client != IntPtr.Zero) try { V<DVoidCall>(_client, 11)(_client); } catch { }
@@ -432,13 +456,11 @@ internal sealed class WasapiDopOutput : IDisposable
         var pcm = _isDop ? [] : new float[_bufFrames * 2];
         while (!_stop && _running && _source is { } src)
         {
-            if (V<DGetPadding>(_client, 6)(_client, out uint pad) < 0) break;
-            uint avail = _bufFrames > pad ? _bufFrames - pad : 0;
-            if (avail < 64) { Thread.Sleep(4); continue; }
-            if (avail > _bufFrames) avail = _bufFrames;
-            if (V<DGetBuffer>(_render, 3)(_render, avail, out IntPtr data) < 0 || data == IntPtr.Zero) { Thread.Sleep(4); continue; }
+            if (WaitForSingleObject(_event, 200) != 0) continue;
+            if (_stop || !_running) break;
+            if (V<DGetBuffer>(_render, 3)(_render, _bufFrames, out IntPtr data) < 0 || data == IntPtr.Zero) continue;
 
-            int need = (int)avail * 2;
+            int need = (int)_bufFrames * 2;
             if (_isDop)
             {
                 int got = src.ReadDopInt32(dop.AsSpan(0, need));
@@ -501,7 +523,7 @@ internal sealed class WasapiDopOutput : IDisposable
                     }
                 }
             }
-            V<DReleaseBuffer>(_render, 4)(_render, avail, 0);
+            V<DReleaseBuffer>(_render, 4)(_render, _bufFrames, 0);
         }
     }
 
@@ -510,6 +532,7 @@ internal sealed class WasapiDopOutput : IDisposable
         Pause();
         if (_render != IntPtr.Zero) { try { Marshal.Release(_render); } catch { } _render = IntPtr.Zero; }
         if (_client != IntPtr.Zero) { try { Marshal.Release(_client); } catch { } _client = IntPtr.Zero; }
+        if (_event != IntPtr.Zero) { CloseHandle(_event); _event = IntPtr.Zero; }
     }
 
     public void Dispose() => Close();

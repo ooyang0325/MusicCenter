@@ -70,9 +70,9 @@ public sealed class DeviceOutput : IAudioOutput
     }
 
     /// <summary>Pick the best DAC-supported sample rate: exact native -> same clock family -> cross-family.</summary>
-    internal static int RankRates(int desiredRate, Func<int, bool> supports)
+    internal static int RankRates(int desiredRate, Func<int, bool> supports, int? fallback = null)
     {
-        if (desiredRate <= 0) return 48000;
+        if (desiredRate <= 0) return fallback ?? 48000;
         if (supports(desiredRate)) return desiredRate;
 
         int[] fam44 = [352800, 176400, 88200, 44100];
@@ -84,7 +84,7 @@ public sealed class DeviceOutput : IAudioOutput
         int[] all = [384000, 352800, 192000, 176400, 96000, 88200, 48000, 44100];
         foreach (var r in all.Where(r => r <= desiredRate)) if (supports(r)) return r;
         foreach (var r in all.Where(r => r > desiredRate).Order()) if (supports(r)) return r;
-        return desiredRate;
+        return fallback ?? desiredRate;
     }
 
     public bool SupportsAutoDop(string? device) => _mode switch

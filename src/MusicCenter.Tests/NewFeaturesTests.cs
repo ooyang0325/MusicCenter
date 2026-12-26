@@ -576,9 +576,10 @@ public class NewFeaturesTests
             var devs = devOut.Devices();
             if (devs.Count > 0)
             {
-                var speaker = devs.FirstOrDefault(x => x.Name.Contains("Speaker", StringComparison.OrdinalIgnoreCase)).Name ?? devs[0].Name;
+                var speaker = devs.FirstOrDefault(x => x.Name.Contains("Surface", StringComparison.OrdinalIgnoreCase) || x.Name.Contains("Realtek", StringComparison.OrdinalIgnoreCase)).Name
+                    ?? devs.FirstOrDefault(x => x.Name.Contains("Speaker", StringComparison.OrdinalIgnoreCase)).Name ?? devs[0].Name;
                 string? failedMsg = null;
-                using var player = new Player(devOut, a => a());
+                using var player = new Player(devOut, _ => { }); // avoid concurrent auto-advance while matrix test steps manually
                 player.SetDevice(speaker);
                 player.Failed += (tr, err) => failedMsg = $"{tr.SampleRate}Hz/{tr.BitDepth}bit: {err}";
                 var settings = new Settings { OutputMode = "exclusive" };
@@ -594,7 +595,23 @@ public class NewFeaturesTests
                     Assert.NotNull(player.OutputTelemetry);
                     Assert.Equal(player.Pipe.Current!.Rate, player.OutputTelemetry!.SampleRate);
                 }
+                // Verify real-time playback speed when switching 24/48 -> 32/192 on built-in speakers
+                var idx48 = tracks.FindIndex(x => x.SampleRate == 48000 && x.BitDepth == 24);
+                var idx192 = tracks.FindIndex(x => x.SampleRate == 192000 && x.BitDepth == 32);
+                var p48 = d["speed48.wav"]; WriteTestWav(p48, 48000, 24, false, 3.0);
+                var p192 = d["speed192.wav"]; WriteTestWav(p192, 192000, 32, false, 3.0);
+                var tr48 = Tags.Read(p48, covers)!; var tr192 = Tags.Read(p192, covers)!;
+                player.Play([tr48, tr192], 0, true);
+                Thread.Sleep(500);
+                var pos48 = player.Position;
+                var tel48 = player.OutputTelemetry;
+                player.Next();
+                Thread.Sleep(500);
+                var pos192 = player.Position;
+                var tel192 = player.OutputTelemetry;
                 player.Stop();
+                Assert.True(pos48 is >= 0.25 and <= 0.85, $"48k speed wrong: pos={pos48:0.000}s src={tr48.SampleRate} tel={tel48}");
+                Assert.True(pos192 is >= 0.25 and <= 0.85, $"192k speed wrong: pos={pos192:0.000}s src={tr192.SampleRate} rate={player.Pipe.Current?.Rate} tel={tel192}");
             }
         }
     }

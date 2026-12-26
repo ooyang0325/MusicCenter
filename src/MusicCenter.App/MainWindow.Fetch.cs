@@ -39,6 +39,24 @@ public partial class MainWindow
         if (!HasTables && (await Dialogs.Ask(this, L.T("tone"), L.T("tablesnone"), L.T("cancel"), L.T("picktables")) != 1 || !await PickTables(this))) return;
         await Work(L.T("reading"), (rep, ct) => ToneAll(l, rep, ct));
     }
+    internal async void AnalyzeDeviceTone(Device dev, IReadOnlyList<string>? files = null)
+    {
+        if (!HasTables && (await Dialogs.Ask(this, L.T("tone"), L.T("tablesnone"), L.T("cancel"), L.T("picktables")) != 1 || !await PickTables(this))) return;
+        await Work(L.T("reading"), async (rep, ct) =>
+        {
+            var tables = LoadTables();
+            try
+            {
+                var r = await Task.Run(() => dev.AnalyzeMissingTone(tables, files, new Prog<(int, int, string)>(p => rep(p.Item1, p.Item2, L.F("devicetonerunning", Math.Min(p.Item1 + 1, p.Item2), p.Item2, p.Item3))), ct), ct);
+                return L.F("devicetonedone", r.Analysed, r.AlreadyDone, r.Unsupported, r.Failed) + (r.LastError != null ? " — " + r.LastError : "");
+            }
+            finally
+            {
+                _deviceTracks.Remove(dev.Root);
+                if (_page == new Page("device", dev.Root)) Show(_page, false);
+            }
+        });
+    }
     async Task<string?> ToneAll(IReadOnlyList<Track> l, Action<int, int, string> rep, CancellationToken ct)
     {
         var tables = LoadTables(); int done = 0, ok = 0, bad = 0; string? err = null;

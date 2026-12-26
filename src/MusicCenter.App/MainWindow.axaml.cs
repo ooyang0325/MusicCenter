@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         BTransferClose.Click += (_, _) => CloseTransferPanel();
         BTransferGo.Click += (_, _) => { if (_transferDev is { } d && TransferSelection() is { Count: > 0 } sel) _ = Transfer(d, sel, _page.Kind == "playlist" ? HeadTitle.Text : null); };
         BManageDevice.Click += (_, _) => { if (_transferDev is { } d) { CloseTransferPanel(); Go(new("device", d.Root)); } };
+        BDeviceTone.Click += (_, _) => { if (_transferDev is { } d) AnalyzeDeviceTone(d); };
         BTransferSettings.Click += (_, _) => _ = Dialogs.Settings(this);
         TransferStorage.SelectionChanged += (_, _) =>
         {

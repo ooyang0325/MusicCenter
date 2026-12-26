@@ -78,6 +78,7 @@
               <TextBlock Name="TransferFreeText" Classes="sec" FontSize="{DynamicResource FsSm}" TextAlignment="Center" />
             </StackPanel>
             <Button Name="BManageDevice" Classes="accent" Content="{a:T managedevice}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,8" />
+            <Button Name="BDeviceTone" Content="{a:T devicetone}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,8" />
           </StackPanel>
         </DockPanel>
       </Grid>

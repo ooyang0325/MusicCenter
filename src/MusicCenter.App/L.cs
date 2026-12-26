@@ -150,6 +150,9 @@ public static class L
         ["managedevice"] = ["管理裝置中的歌曲", "Manage songs in device", "機器内の曲を管理"],
         ["transfersettings"] = ["裝置傳輸設定", "Device transfer settings", "機器への転送設定"],
         ["freespace"] = ["剩餘空間 {0}", "Free space {0}", "空き容量 {0}"],
+        ["devicetone"] = ["12 TONE 分析裝置歌曲", "12 TONE Analyze Device", "機器内の曲を12音解析"],
+        ["devicetonerunning"] = ["正在檢查與分析 {0} / {1}：{2}", "Checking & analysing {0} / {1}: {2}", "確認・解析中 {0} / {1}：{2}"],
+        ["devicetonedone"] = ["裝置 12 TONE 分析完成：新分析 {0} 首、已有資料 {1} 首、不支援 {2} 首、失敗 {3} 首", "Device 12 TONE complete: {0} analysed, {1} already done, {2} unsupported, {3} failed", "機器の12音解析完了：新規 {0}曲、解析済み {1}曲、非対応 {2}曲、失敗 {3}曲"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

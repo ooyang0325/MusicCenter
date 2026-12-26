@@ -377,4 +377,24 @@ public class NewFeaturesTests
         Assert.Equal(64, chunk.Length);
         Assert.Equal("fLaC", System.Text.Encoding.ASCII.GetString(chunk, 0, 4));
     }
+
+    [Fact]
+    public void DeviceAnalyzeMissingToneSkipsAlreadyTaggedAndCountsUnsupported()
+    {
+        using var d = new Temp();
+        var musicDir = Path.Combine(d.Dir, "MUSIC");
+        Directory.CreateDirectory(musicDir);
+        var tagged = Path.Combine(musicDir, "tagged.flac");
+        File.Copy(Temp.F("hr.flac"), tagged);
+        SmfmfTag.Write(tagged, Smfmf.Write([new("STBF", new byte[36])]));
+        var wav = Path.Combine(musicDir, "raw.wav");
+        File.WriteAllBytes(wav, [0, 1, 2, 3]);
+
+        var dev = Device.Manual(d.Dir);
+        var res = dev.AnalyzeMissingTone(null!);
+        Assert.Equal(0, res.Analysed);
+        Assert.Equal(1, res.AlreadyDone);
+        Assert.Equal(1, res.Unsupported);
+        Assert.Equal(0, res.Failed);
+    }
 }

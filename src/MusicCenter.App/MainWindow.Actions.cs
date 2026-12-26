@@ -104,6 +104,13 @@ public partial class MainWindow
     }
     void OnNavMenu(object? s, ContextRequestedEventArgs e)
     {
+        if ((e.Source as Control)?.DataContext is NavItem { Key: "device", Data: string root } && _devices.FirstOrDefault(d => d.Root == root) is { } dev)
+        {
+            var dm = new MenuFlyout();
+            var m1 = new MenuItem { Header = L.T("managedevice") }; m1.Click += (_, _) => { CloseTransferPanel(); Go(new("device", dev.Root)); }; dm.Items.Add(m1);
+            var m2 = new MenuItem { Header = L.T("devicetone") }; m2.Click += (_, _) => AnalyzeDeviceTone(dev); dm.Items.Add(m2);
+            dm.ShowAt(Nav, true); e.Handled = true; return;
+        }
         if ((e.Source as Control)?.DataContext is not NavItem { Key: "playlist", Data: string id } || Lib.Playlists.FirstOrDefault(p => p.Id == id) is not { } pl) return;
         var m = new MenuFlyout(); MenuItem A(string k, Action a) { var i = new MenuItem { Header = L.T(k) }; i.Click += (_, _) => a(); m.Items.Add(i); return i; }
         A("play", () => PlayTracks(Lib.TracksOf(pl), 0)); A("rename", async () => { if (await Dialogs.Prompt(this, L.T("rename"), L.T("playlistname"), pl.Title) is { } n) { pl.Title = n; Lib.Touch(false); } });
@@ -136,7 +143,7 @@ public partial class MainWindow
         A("play", () => { if (l.Count > 1) PlayTracks(l, 0); else { var idx = 0; while (idx < _rows.Count && _rows[idx].T != l[0]) idx++; PlayTracks(_rows.Select(x => x.T), idx < _rows.Count ? idx : 0); } }); A("playnext", () => Player.Enqueue(l, true)); A("enqueue", () => Player.Enqueue(l, false)); m.Items.Add(new Separator());
         if (CurrentDevice is { } dev)
         {
-            A("tocomputer", () => FromDevice(l)); A("reveal", () => Reveal(l[0].Path));
+            A("tocomputer", () => FromDevice(l)); A("tone…", () => AnalyzeDeviceTone(dev, l.Select(t => t.Path).ToList())); A("reveal", () => Reveal(l[0].Path));
             A("delete", async () => { if (await Dialogs.Ask(this, L.F("deltitle", l.Count), L.T("deldevmsg"), L.T("cancel"), L.T("deletebtn")) != 1) return; Player.Remove(l.Select(t => t.Id).ToHashSet()); try { await Task.Run(() => dev.Delete(l)); } catch (Exception x) { Status(L.F("errorx", x.Message)); } _deviceTracks.Remove(dev.Root); Show(_page, false); });
             m.ShowAt(Tracks, true); return;
         }

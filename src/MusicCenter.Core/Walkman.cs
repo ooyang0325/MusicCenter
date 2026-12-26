@@ -182,6 +182,38 @@ public sealed class Device
         progress?.Report((tracks.Count, tracks.Count, "")); return new TransferResult(copied, skipped, failed);
     }
 
+    public sealed record DeviceToneResult(int Analysed, int AlreadyDone, int Unsupported, int Failed, string? LastError);
+
+    /// <summary>
+    /// Scan all audio files on this device (or a selected subset) and run 12 TONE ANALYSIS
+    /// on every supported file that does not yet have embedded SMFMF tone data.
+    /// </summary>
+    public DeviceToneResult AnalyzeMissingTone(ToneTables tables, IReadOnlyList<string>? files = null, IProgress<(int Done, int Total, string Name)>? progress = null, CancellationToken ct = default)
+    {
+        var list = files ?? Library.Scan(MusicDir).ToList();
+        int analysed = 0, already = 0, unsupported = 0, failed = 0;
+        string? lastErr = null;
+        for (var i = 0; i < list.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var file = list[i];
+            var name = Path.GetFileNameWithoutExtension(file);
+            progress?.Report((i, list.Count, name));
+            if (!SmfmfTag.CanWrite(file)) { unsupported++; continue; }
+            try
+            {
+                if (SmfmfTag.Read(file) is { } existing && Smfmf.HasTone(existing)) { already++; continue; }
+                var data = ToneAnalyzer.Analyze(file, tables, ct);
+                SmfmfTag.Write(file, data);
+                analysed++;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception e) { failed++; lastErr = $"{name}: {e.Message}"; }
+        }
+        progress?.Report((list.Count, list.Count, ""));
+        return new DeviceToneResult(analysed, already, unsupported, failed, lastErr);
+    }
+
     public void Delete(IEnumerable<Track> tracks)
     {
         var music = Path.GetFullPath(MusicDir);

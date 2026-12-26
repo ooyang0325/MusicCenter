@@ -285,7 +285,7 @@ public sealed class Library
     public bool Refresh(Track t)
     {
         var n = Tags.Read(t.Path, _covers); if (n == null) return false;
-        t.Title = n.Title; t.Artist = n.Artist; t.AlbumArtist = n.AlbumArtist; t.Album = n.Album; t.Genre = n.Genre; t.Composer = n.Composer; t.Year = n.Year;
+        t.Title = n.Title; t.TitleSort = n.TitleSort; t.Artist = n.Artist; t.ArtistSort = n.ArtistSort; t.AlbumArtist = n.AlbumArtist; t.AlbumArtistSort = n.AlbumArtistSort; t.Album = n.Album; t.AlbumSort = n.AlbumSort; t.Genre = n.Genre; t.Composer = n.Composer; t.Year = n.Year;
         t.TrackNo = n.TrackNo; t.TrackCount = n.TrackCount; t.DiscNo = n.DiscNo; t.DiscCount = n.DiscCount; t.Cover = n.Cover; t.Size = n.Size; t.Modified = n.Modified;
         t.Duration = n.Duration; t.SampleRate = n.SampleRate; t.BitDepth = n.BitDepth; t.Bitrate = n.Bitrate; t.Codec = n.Codec; t.Channels = n.Channels;
         return true;

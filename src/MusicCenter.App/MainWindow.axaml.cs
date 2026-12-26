@@ -198,8 +198,9 @@ public partial class MainWindow : Window
             IOrderedEnumerable<Track> By<TK>(Func<Track, TK> k, IComparer<TK>? cmp = null) => _desc ? tracks.OrderByDescending(k, cmp) : tracks.OrderBy(k, cmp);
             tracks = (_sort switch
             {
-                "title" => By(t => t.DisplayTitle, c), "hr" => By(t => t.IsHiRes ? 1 : 0),
-                "artist" => By(t => t.Artist, c).ThenBy(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo), "album" => By(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
+                "title" => By(t => t.TitleSort != "" ? t.TitleSort : t.DisplayTitle, c), "hr" => By(t => t.IsHiRes ? 1 : 0),
+                "artist" => By(t => t.ArtistSort != "" ? t.ArtistSort : t.Artist, c).ThenBy(t => t.AlbumSort != "" ? t.AlbumSort : t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
+                "album" => By(t => t.AlbumSort != "" ? t.AlbumSort : t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
                 "rating" => By(t => t.Rating), "format" => By(t => Fmt.Format(t), c), "size" => By(t => t.Size),
                 "genre" => By(t => t.Genre, c), "year" => By(t => t.Year), "plays" => By(t => t.PlayCount), _ => By(t => t.Duration)
             }).ToList();

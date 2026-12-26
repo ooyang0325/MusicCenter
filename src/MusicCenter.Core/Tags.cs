@@ -69,8 +69,11 @@ public static class Tags
             {
                 using var f = Open(path);
                 var g = f.Tag; var p = f.Properties;
-                t.Title = Fix(g.Title); t.Artist = Join(f, g.Performers); t.AlbumArtist = Join(f, g.AlbumArtists);
-                t.Album = Fix(g.Album); t.Genre = Join(f, g.Genres); t.Composer = Join(f, g.Composers);
+                t.Title = Fix(g.Title); t.TitleSort = Fix(g.TitleSort);
+                t.Artist = Join(f, g.Performers); t.ArtistSort = Join(f, g.PerformersSort);
+                t.AlbumArtist = Join(f, g.AlbumArtists); t.AlbumArtistSort = Join(f, g.AlbumArtistsSort);
+                t.Album = Fix(g.Album); t.AlbumSort = Fix(g.AlbumSort);
+                t.Genre = Join(f, g.Genres); t.Composer = Join(f, g.Composers);
                 t.Year = (int)g.Year; t.TrackNo = (int)g.Track; t.TrackCount = (int)g.TrackCount; t.DiscNo = (int)g.Disc; t.DiscCount = (int)g.DiscCount;
                 if (p != null)
                 {

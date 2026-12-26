@@ -43,7 +43,17 @@ public partial class MainWindow
         // Squared: loudness follows the slider more evenly than raw amplitude.
         var v = Lib.Settings.Muted ? 0 : Lib.Settings.Volume; Player.Pipe.Volume = v * v; MuteIcon.Data = Geo(v == 0 ? "IMute" : "IVolume");
     }
-    void ApplyEq() { var s = Lib.Settings; Player.Pipe.Eq.Set(s.EqEnabled, s.EqPregain, s.EqBands); BEq.Classes.Set("on", s.EqEnabled); }
+    internal void ApplyEq()
+    {
+        var s = Lib.Settings;
+        var teq = Player.Current?.EqPreset;
+        if (teq == "__off__") { Player.Pipe.Eq.Set(false, 0, s.EqBands); BEq.Classes.Set("on", false); return; }
+        if (!string.IsNullOrEmpty(teq) && Equalizer.Presets.Concat(s.UserPresets).FirstOrDefault(p => p.Name == teq) is { } tp)
+        {
+            Player.Pipe.Eq.Set(true, tp.Pregain, tp.Bands); BEq.Classes.Set("on", true); return;
+        }
+        Player.Pipe.Eq.Set(s.EqEnabled, s.EqPregain, s.EqBands); BEq.Classes.Set("on", s.EqEnabled);
+    }
     internal void ReloadCurrentForDsee()
     {
         ApplyAudioEffects();
@@ -97,6 +107,7 @@ public partial class MainWindow
             else if (item is SubTrackRow st) st.IsCurrent = st.T == t;
         }
         foreach (var tile in _laidOutTiles) tile.IsPlaying = t != null && tile.Tracks.Contains(t);
+        ApplyEq();
         if (Player.Playing) _tick.Start(); else _tick.Stop(); UpdateTime();
     }
     void UpdateTime()

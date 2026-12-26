@@ -129,6 +129,7 @@ public static class L
         ["artistgrouping"] = ["顯示演出者", "Show Artists", "アーティストの表示"],
         ["groupbyalbum"] = ["依專輯演出者分類", "Sort by Album Artist", "アルバムアーティスト別に分類"],
         ["groupbysong"] = ["依歌曲演出者分類", "Sort by Song Artist", "曲のアーティスト別に分類"],
+        ["followglobal"] = ["跟隨全域設定", "Follow Global", "全体設定に従う"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

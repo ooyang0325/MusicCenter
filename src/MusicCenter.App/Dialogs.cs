@@ -39,11 +39,15 @@ public static partial class Dialogs
         await w.ShowDialog(owner);
     }
 
-    public static async Task<TagEdit?> Properties(MainWindow owner, IReadOnlyList<Track> l, CoverCache covers)
+    public sealed record PropertiesResult(TagEdit? Edit, int Step, string? EqPreset, bool EqChanged);
+    public static async Task<PropertiesResult?> Properties(MainWindow owner, IReadOnlyList<Track> l, CoverCache covers, bool canPrev = false, bool canNext = false)
     {
-        TagEdit? result = null; Window w = null!; var one = l.Count == 1; var t = l[0]; var ok = l.All(x => Tags.CanWrite(x.Path)); byte[]? pic = null;
+        PropertiesResult? result = null; Window w = null!; var one = l.Count == 1; var t = l[0]; var ok = l.All(x => Tags.CanWrite(x.Path)); byte[]? pic = null;
         var extra = one ? Tags.ReadExtra(t.Path) : new ExtraTags("", "", "", "", "", "", "", "", "", null);
-        var orig = new Dictionary<string, string>(); var boxes = new Dictionary<string, TextBox>();
+        var orig = new Dictionary<string, string>(); var getters = new Dictionary<string, Func<string>>();
+        var allArtists = owner.Lib.Tracks.Select(x => x.Artist).Where(x => x != "").Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var allAlbumArtists = owner.Lib.Tracks.Select(x => x.AlbumArtist).Where(x => x != "").Concat(allArtists).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var allGenres = owner.Lib.Tracks.Select(x => x.Genre).Where(x => x != "").Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         // ---- Tab 1: General ----
         var genGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("168,*"), RowSpacing = 6, Margin = new Thickness(0, 4, 12, 4) };
@@ -51,13 +55,18 @@ public static partial class Dialogs
         void AddGen(Control a, Control b) { genGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto)); Grid.SetRow(a, gRow); Grid.SetRow(b, gRow); Grid.SetColumn(b, 1); genGrid.Children.AddRange([a, b]); gRow++; }
         TextBox MakeBox(string key, string val, bool mixed = false)
         {
-            var b = boxes[key] = new TextBox { Text = mixed ? "" : val, PlaceholderText = mixed ? L.T("mixed") : "", IsEnabled = ok };
-            orig[key] = b.Text!; Avalonia.Automation.AutomationProperties.SetName(b, L.T(key)); return b;
+            var b = new TextBox { Text = mixed ? "" : val, PlaceholderText = mixed ? L.T("mixed") : "", IsEnabled = ok };
+            orig[key] = b.Text!; getters[key] = () => b.Text ?? ""; Avalonia.Automation.AutomationProperties.SetName(b, L.T(key)); return b;
         }
-        void Field(string key, Func<Track, string> get, bool showHr = false)
+        Control MakeSuggestBox(string key, string val, bool mixed, IReadOnlyList<string> items)
+        {
+            var b = new AutoCompleteBox { Text = mixed ? "" : val, Watermark = mixed ? L.T("mixed") : "", ItemsSource = items, FilterMode = AutoCompleteFilterMode.Contains, MinimumPrefixLength = 0, IsEnabled = ok };
+            orig[key] = b.Text!; getters[key] = () => b.Text ?? ""; Avalonia.Automation.AutomationProperties.SetName(b, L.T(key)); return b;
+        }
+        void Field(string key, Func<Track, string> get, bool showHr = false, IReadOnlyList<string>? suggest = null)
         {
             var v = l.Select(get).Distinct().ToList();
-            var b = MakeBox(key, v.Count == 1 ? v[0] : "", v.Count != 1);
+            Control b = suggest != null ? MakeSuggestBox(key, v.Count == 1 ? v[0] : "", v.Count != 1, suggest) : MakeBox(key, v.Count == 1 ? v[0] : "", v.Count != 1);
             if (!showHr) { AddGen(Lbl(L.T(key)), b); return; }
             var dp = new DockPanel();
             var hr = new Border { Classes = { "hr" }, Margin = new Thickness(0, 0, 8, 0), Child = new TextBlock { Text = "Hi-Res" } };
@@ -68,12 +77,23 @@ public static partial class Dialogs
         static string N(int n) => n > 0 ? n.ToString() : "";
 
         if (one) { Field("title", x => x.DisplayTitle, t.IsHiRes); ExtraField("titlesort", extra.TitleSort); }
-        Field("artist", x => x.Artist); if (one) ExtraField("artistsort", extra.ArtistSort);
+        Field("artist", x => x.Artist, false, allArtists); if (one) ExtraField("artistsort", extra.ArtistSort);
         Field("album", x => x.Album); if (one) ExtraField("albumsort", extra.AlbumSort);
-        Field("albumartist", x => x.AlbumArtist); if (one) ExtraField("albumartistsort", extra.AlbumArtistSort);
-        Field("genre", x => x.Genre);
+        Field("albumartist", x => x.AlbumArtist, false, allAlbumArtists); if (one) ExtraField("albumartistsort", extra.AlbumArtistSort);
+        Field("genre", x => x.Genre, false, allGenres);
         Field("year", x => N(x.Year));
         Field("composer", x => x.Composer);
+
+        // Per-track Equalizer selector
+        var eqIds = new List<string?> { null, "__off__" };
+        var eqLabels = new List<string> { L.T("followglobal"), L.T("off") };
+        foreach (var ep in Equalizer.Presets.Concat(owner.Lib.Settings.UserPresets)) { eqIds.Add(ep.Name); eqLabels.Add(ep.Name); }
+        var distinctEq = l.Select(x => string.IsNullOrEmpty(x.EqPreset) ? null : x.EqPreset).Distinct().ToList();
+        var origEq = distinctEq.Count == 1 ? distinctEq[0] : "__mixed__";
+        var eqCombo = new ComboBox { ItemsSource = eqLabels, HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (distinctEq.Count == 1) eqCombo.SelectedIndex = Math.Max(0, eqIds.IndexOf(distinctEq[0]));
+        AddGen(Lbl(L.T("eq")), eqCombo);
+
         if (one)
         {
             ExtraField("conductor", extra.Conductor);
@@ -84,15 +104,15 @@ public static partial class Dialogs
         }
         if (one)
         {
-            var tn = boxes["track_no"] = new TextBox { Text = N(t.TrackNo), Width = 64, IsEnabled = ok }; orig["track_no"] = tn.Text!;
-            var tc = boxes["track_cnt"] = new TextBox { Text = N(t.TrackCount), Width = 64, IsEnabled = ok }; orig["track_cnt"] = tc.Text!;
+            var tn = new TextBox { Text = N(t.TrackNo), Width = 64, IsEnabled = ok }; orig["track_no"] = tn.Text!; getters["track_no"] = () => tn.Text ?? "";
+            var tc = new TextBox { Text = N(t.TrackCount), Width = 64, IsEnabled = ok }; orig["track_cnt"] = tc.Text!; getters["track_cnt"] = () => tc.Text ?? "";
             AddGen(Lbl(L.T("trackno")), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { tn, Lbl("/"), tc } });
         }
         {
             var dnV = l.Select(x => N(x.DiscNo)).Distinct().ToList();
             var dcV = l.Select(x => N(x.DiscCount)).Distinct().ToList();
-            var dn = boxes["disc_no"] = new TextBox { Text = dnV.Count == 1 ? dnV[0] : "", PlaceholderText = dnV.Count == 1 ? "" : L.T("mixed"), Width = 64, IsEnabled = ok }; orig["disc_no"] = dn.Text!;
-            var dc = boxes["disc_cnt"] = new TextBox { Text = dcV.Count == 1 ? dcV[0] : "", PlaceholderText = dcV.Count == 1 ? "" : L.T("mixed"), Width = 64, IsEnabled = ok }; orig["disc_cnt"] = dc.Text!;
+            var dn = new TextBox { Text = dnV.Count == 1 ? dnV[0] : "", PlaceholderText = dnV.Count == 1 ? "" : L.T("mixed"), Width = 64, IsEnabled = ok }; orig["disc_no"] = dn.Text!; getters["disc_no"] = () => dn.Text ?? "";
+            var dc = new TextBox { Text = dcV.Count == 1 ? dcV[0] : "", PlaceholderText = dcV.Count == 1 ? "" : L.T("mixed"), Width = 64, IsEnabled = ok }; orig["disc_cnt"] = dc.Text!; getters["disc_cnt"] = () => dc.Text ?? "";
             AddGen(Lbl(L.T("discno")), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { dn, Lbl("/"), dc } });
         }
         if (one)
@@ -190,11 +210,11 @@ public static partial class Dialogs
         }
         var fileTab = new ScrollViewer { MaxHeight = 460, Content = fileStack };
 
-        void Save()
+        void Finish(int step)
         {
-            string? D(string k) => boxes.TryGetValue(k, out var b) && (b.Text ?? "") != orig[k] ? (b.Text ?? "").Trim() : null;
+            string? D(string k) => getters.TryGetValue(k, out var g) && g() != orig[k] ? g().Trim() : null;
             int? I(string k) => D(k) is { } s ? (int.TryParse(s, out var v) ? v : 0) : null;
-            result = new TagEdit
+            var edit = ok ? new TagEdit
             {
                 Title = D("title"), TitleSort = D("titlesort"),
                 Artist = D("artist"), ArtistSort = D("artistsort"),
@@ -205,15 +225,27 @@ public static partial class Dialogs
                 Copyright = D("copyright"), Isrc = D("isrc"), Comment = D("comment"),
                 Year = I("year"), TrackNo = I("track_no"), TrackCount = I("track_cnt"),
                 DiscNo = I("disc_no"), DiscCount = I("disc_cnt"), Cover = pic
-            };
-            if (result == new TagEdit()) result = null;
+            } : null;
+            if (edit == new TagEdit()) edit = null;
+            var selEq = eqCombo.SelectedIndex >= 0 && eqCombo.SelectedIndex < eqIds.Count ? eqIds[eqCombo.SelectedIndex] : null;
+            var eqChanged = eqCombo.SelectedIndex >= 0 && selEq != origEq;
+            result = new PropertiesResult(edit, step, selEq, eqChanged);
             w.Close();
         }
 
         static TabItem Tab(string k, Control c) => new() { Header = L.T(k), FontSize = 15, Content = new Border { Padding = new Thickness(0, 12, 0, 0), MinHeight = 430, Child = c } };
         var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("tabgeneral", genTab), Tab("tabcover", coverTab), Tab("tabfile", fileTab) } };
-        var sv = Btn(L.T("ok"), Save, true); sv.IsEnabled = ok;
-        w = Win(one ? t.DisplayTitle : L.F("nsongs", l.Count), 720, new StackPanel { Children = { tabs, Bar(Btn(L.T("cancel"), () => w.Close()), sv) } });
+        var sv = Btn(L.T("ok"), () => Finish(0), true);
+        var bottomBar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 18, 0, 0) };
+        if (one && (canPrev || canNext))
+        {
+            var prevB = Btn(L.T("prev"), () => Finish(-1)); prevB.IsEnabled = canPrev;
+            var nextB = Btn(L.T("next"), () => Finish(1)); nextB.IsEnabled = canNext;
+            bottomBar.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { prevB, nextB } });
+        }
+        var rightBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Btn(L.T("cancel"), () => w.Close()), sv } };
+        Grid.SetColumn(rightBtns, 2); bottomBar.Children.Add(rightBtns);
+        w = Win(one ? t.DisplayTitle : L.F("nsongs", l.Count), 720, new StackPanel { Children = { tabs, bottomBar } });
         await w.ShowDialog(owner); return result;
     }
 

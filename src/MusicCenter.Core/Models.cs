@@ -6,11 +6,17 @@ public sealed class Track
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Path { get; set; } = "";
     public string Title { get; set; } = "";
+    public string TitleSort { get; set; } = "";
     public string Artist { get; set; } = "";
+    public string ArtistSort { get; set; } = "";
     public string AlbumArtist { get; set; } = "";
+    public string AlbumArtistSort { get; set; } = "";
     public string Album { get; set; } = "";
+    public string AlbumSort { get; set; } = "";
     public string Genre { get; set; } = "";
     public string Composer { get; set; } = "";
+    /// <summary>Per-track EQ preset override: null/empty = follow global, "__off__" = off, or preset name.</summary>
+    public string? EqPreset { get; set; }
     public int Year { get; set; }
     public int TrackNo { get; set; }
     public int TrackCount { get; set; }

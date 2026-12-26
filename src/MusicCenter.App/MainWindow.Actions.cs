@@ -153,13 +153,30 @@ public partial class MainWindow
     async void EditSelected()
     {
         var l = Selected(); if (l.Count == 0 && Player.Current is { } c && _page.Kind != "device") l = [c]; if (l.Count == 0 || _page.Kind == "device") return;
-        if (await Dialogs.Properties(this, l, Lib.Covers) is not { } e) return;
-        await Work(L.T("reading"), async (rep, ct) =>
+        var navList = l.Count == 1 ? _rows.Select(r => r.T).ToList() : null;
+        var idx = navList != null ? navList.IndexOf(l[0]) : -1;
+        while (true)
         {
-            var n = 0; string? err = null;
-            foreach (var t in l) { ct.ThrowIfCancellationRequested(); try { await Task.Run(() => Tags.Write(t.Path, e)); await Task.Run(() => Lib.Refresh(t)); n++; } catch (Exception x) { err = $"{t.DisplayTitle}: {x.Message}"; } rep(n, l.Count, t.DisplayTitle); }
-            Lib.Touch(); UpdateNow(); return err != null ? L.F("errorx", err) : L.F("edited", n);
-        });
+            var curList = idx >= 0 && navList != null ? (IReadOnlyList<Track>)[navList[idx]] : l;
+            var res = await Dialogs.Properties(this, curList, Lib.Covers, idx > 0, navList != null && idx >= 0 && idx < navList.Count - 1);
+            if (res == null) return;
+            if (res.EqChanged)
+            {
+                foreach (var t in curList) t.EqPreset = res.EqPreset;
+                Lib.MarkDirty(); ApplyEq();
+            }
+            if (res.Edit is { } e)
+            {
+                await Work(L.T("reading"), async (rep, ct) =>
+                {
+                    var n = 0; string? err = null;
+                    foreach (var t in curList) { ct.ThrowIfCancellationRequested(); try { await Task.Run(() => Tags.Write(t.Path, e)); await Task.Run(() => Lib.Refresh(t)); n++; } catch (Exception x) { err = $"{t.DisplayTitle}: {x.Message}"; } rep(n, curList.Count, t.DisplayTitle); }
+                    Lib.Touch(); UpdateNow(); return err != null ? L.F("errorx", err) : L.F("edited", n);
+                });
+            }
+            if (res.Step == 0 || navList == null || idx < 0) break;
+            idx = Math.Clamp(idx + res.Step, 0, navList.Count - 1);
+        }
     }
 
     async void DeleteSelected()

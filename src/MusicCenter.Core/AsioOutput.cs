@@ -115,7 +115,7 @@ internal sealed class AsioOutput : IDisposable
             var iid = clsid;
             if (CoCreateInstance(ref clsid, IntPtr.Zero, 1, ref iid, out asio) < 0 || asio == IntPtr.Zero) return desiredRate;
             if (V<DInit>(asio, 3)(asio, IntPtr.Zero) == 0) return desiredRate;
-            var canSr = V<DCanRate>(asio, 11);
+            var canSr = V<DCanRate>(asio, 12);
             return DeviceOutput.RankRates(desiredRate, sr => canSr(asio, sr) == 0);
         }
         catch { return desiredRate; }

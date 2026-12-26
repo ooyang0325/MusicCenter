@@ -59,6 +59,8 @@ public static class Squircle
         double r = Math.Min(radius, maxR);
         if (r >= maxR - 0.5 && Math.Abs(w - h) < 1.0)
             return new EllipseGeometry(new Rect(x, y, w, h));
+        if (w <= 64 && h <= 64)
+            return new RectangleGeometry(new Rect(x, y, w, h), r, r);
         // Apple continuous corner entry distance ~ 1.528665 * r, clamped to half-side
         double d = Math.Min(maxR, r * 1.528665);
         double k1 = d * 0.62;  // collinear along straight edge -> kappa(0) = 0 (G2 smooth)

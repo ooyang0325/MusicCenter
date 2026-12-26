@@ -53,7 +53,7 @@ public partial class MainWindow : Window
         SongCols.Load(Lib.Settings); Heads.DataContext = SongCols;
         Heads.ContextRequested += OnHeadMenu;
         foreach (var b in HeadButtons()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
-        Tracks.TemplateApplied += (_, _) => { if (Tracks.Scroll is ScrollViewer sv) sv.ScrollChanged += (_, _) => HeadScroll.Offset = new Vector(sv.Offset.X, 0); };
+        Tracks.TemplateApplied += (_, _) => { if (Tracks.Scroll is ScrollViewer sv) sv.ScrollChanged += (_, _) => { if (Math.Abs(HeadScroll.Offset.X - sv.Offset.X) > 0.1) HeadScroll.Offset = new Vector(sv.Offset.X, 0); }; };
         Tracks.AddHandler(Control.RequestBringIntoViewEvent, (_, e) =>
         {
             if (e.TargetObject is ListBoxItem && Tracks.Scroll is ScrollViewer sv && sv.Viewport.Width > 0)
@@ -125,6 +125,7 @@ public partial class MainWindow : Window
         res["TrackRowH"] = narrow ? Math.Round(34.0 * scale) : Math.Round(56.0 * scale);
         res["TrackRowMargin"] = narrow ? new Thickness(8, 0) : new Thickness(8, 4);
         res["TrackCoverSize"] = narrow ? Math.Round(24.0 * scale) : Math.Round(38.0 * scale);
+        SongCols.NotifyDisplayChanged();
     }
     void TrySave() { if (!Lib.Dirty) return; try { SaveState(); Lib.Save(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status(L.F("errorx", e.Message)); } }
     void SaveState()
@@ -504,4 +505,38 @@ public partial class MainWindow : Window
         TransferSize.Text = sel.Count > 0 ? Fmt.Size(sel.Sum(t => t.Size)) : "0 KB";
         BTransferGo.IsEnabled = _transferDev != null && sel.Count > 0;
     }
+    internal void SetMainDockVisible(bool visible) => MainDock.IsVisible = visible;
+    internal void LoadBenchTracks(IReadOnlyList<Track> tracks)
+    {
+        _rows = new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, i + 1, _ => { }, SongCols)));
+        TrackPane.IsVisible = true; Tiles.IsVisible = false; AlbumList.IsVisible = false; Empty.IsVisible = false;
+        Tracks.ItemsSource = _rows;
+    }
+    internal void LoadBenchTiles(IReadOnlyList<Tile> tiles)
+    {
+        TrackPane.IsVisible = false; AlbumList.IsVisible = false; Empty.IsVisible = false; Tiles.IsVisible = true;
+        _tiles = tiles.ToList(); _tileWidth = 0; LayoutTiles();
+    }
+    internal void LoadBenchAlbumList(IReadOnlyList<Album> albums)
+    {
+        TrackPane.IsVisible = false; Tiles.IsVisible = false; Empty.IsVisible = false; AlbumList.IsVisible = true;
+        _listItems = new ObservableCollection<object>(albums.Select((a, i) => (object)new AlbumRow(a, i + 1)));
+        AlbumList.ItemsSource = _listItems;
+    }
+    internal void TriggerViewTransition()
+    {
+        ContentPane.Opacity = 0.0;
+        ContentPane.RenderTransform = TransformOperations.Parse("translateY(8px)");
+        Dispatcher.UIThread.Post(() =>
+        {
+            ContentPane.Opacity = 1.0;
+            ContentPane.RenderTransform = TransformOperations.Parse("translateY(0px)");
+        }, DispatcherPriority.Render);
+    }
+    internal ScrollViewer? GetTracksScrollViewer() => Tracks.Scroll as ScrollViewer;
+    internal ScrollViewer? GetTilesScrollViewer() => Tiles.Scroll as ScrollViewer;
+    internal ScrollViewer? GetAlbumListScrollViewer() => AlbumList.Scroll as ScrollViewer;
+    internal ScrollViewer? GetLyricsScrollViewer() => LyricsView.GetScrollViewer();
+    internal void OpenLyricsForBench(Track t, LyricsDocument doc) => LyricsView.ShowBench(t, doc);
+    internal void StepLyricsBenchPosition(double posSec) => LyricsView.StepBench(posSec);
 }

@@ -12,6 +12,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using MusicCenter.Core;
+using SkiaSharp;
 using Track = MusicCenter.Core.Track;
 namespace MusicCenter.App;
 
@@ -34,6 +35,7 @@ public sealed class LyricsOverlay : UserControl
     Track? _loadedTrack;
     LyricsDocument? _doc;
     readonly List<LineVisual> _visuals = [];
+    LyricLine[] _cachedLines = [];
     int _activeIdx = -2;
     bool _draggingSeek, _settingUi;
     DateTime _manualScrollUntil = DateTime.MinValue;
@@ -54,7 +56,8 @@ public sealed class LyricsOverlay : UserControl
         Opacity = 0;
         Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(240), Easing = new CubicEaseOut() }];
 
-        _bgImg = new Image { Stretch = Stretch.UniformToFill, Opacity = 0.62, Effect = new BlurEffect { Radius = 90 } };
+        _bgImg = new Image { Stretch = Stretch.UniformToFill, Opacity = 0.72 };
+        RenderOptions.SetBitmapInterpolationMode(_bgImg, BitmapInterpolationMode.LowQuality);
         var bgScrim = new Border
         {
             Background = new LinearGradientBrush
@@ -108,7 +111,8 @@ public sealed class LyricsOverlay : UserControl
         var coverShadow = new Border
         {
             CornerRadius = new CornerRadius(20),
-            BoxShadow = new BoxShadows(new BoxShadow { Blur = 48, OffsetY = 20, Color = Color.Parse("#88000000") }),
+            BorderBrush = new SolidColorBrush(Color.Parse("#28FFFFFF")),
+            BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = _cover
         };
@@ -252,6 +256,7 @@ public sealed class LyricsOverlay : UserControl
 
     public void Show()
     {
+        if (_host != null) _host.SetMainDockVisible(false);
         IsVisible = true;
         RefreshTrack();
         _syncTimer.Start();
@@ -264,8 +269,8 @@ public sealed class LyricsOverlay : UserControl
         _syncTimer.Stop();
         _autoScrolling = false;
         Opacity = 0;
-        Dispatcher.UIThread.Post(() => { if (Opacity < 0.05) IsVisible = false; }, DispatcherPriority.Background);
         IsVisible = false;
+        if (_host != null) _host.SetMainDockVisible(true);
     }
 
     public void Toggle() { if (IsVisible) Hide(); else Show(); }
@@ -320,7 +325,24 @@ public sealed class LyricsOverlay : UserControl
         if (path == null || !File.Exists(path)) { _bgImg.Source = null; return; }
         _ = Task.Run(() =>
         {
-            try { using var s = File.OpenRead(path); return Bitmap.DecodeToWidth(s, 96); }
+            try
+            {
+                using var src = SKBitmap.Decode(path);
+                if (src == null) return null;
+                const int sz = 160;
+                using var dst = new SKBitmap(sz, sz, SKColorType.Rgba8888, SKAlphaType.Premul);
+                using (var canvas = new SKCanvas(dst))
+                using (var filter = SKImageFilter.CreateBlur(18f, 18f))
+                using (var paint = new SKPaint { ImageFilter = filter, IsAntialias = true })
+                {
+                    canvas.Clear(SKColors.Black);
+                    canvas.DrawBitmap(src, new SKRect(-24, -24, sz + 24, sz + 24), paint);
+                }
+                using var img = SKImage.FromBitmap(dst);
+                using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+                using var ms = new MemoryStream(data.ToArray());
+                return new Bitmap(ms);
+            }
             catch { return null; }
         }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
         {
@@ -389,6 +411,7 @@ public sealed class LyricsOverlay : UserControl
             var isGap = doc.Synced && line.Text.Length == 0;
             AddLineVisual(isGap ? line with { Text = "•  •  •" } : line, isGap, doc.Synced);
         }
+        _cachedLines = _visuals.Select(v => v.Line).ToArray();
     }
 
     void AddLineVisual(LyricLine line, bool isDots, bool clickable)
@@ -450,12 +473,12 @@ public sealed class LyricsOverlay : UserControl
 
         if (_doc is not { Synced: true } || _visuals.Count == 0) return;
 
-        var lines = _visuals.Select(v => v.Line).ToList();
-        var idx = Lyrics.ActiveIndex(lines, pos);
+        var idx = Lyrics.ActiveIndex(_cachedLines, pos);
         if (idx != _activeIdx)
         {
+            var prev = _activeIdx;
             _activeIdx = idx;
-            for (var i = 0; i < _visuals.Count; i++) ApplyLineStyle(i);
+            UpdateLineStylesAround(prev, idx);
             if (idx >= 0 && DateTime.UtcNow >= _manualScrollUntil) ScrollToLine(idx);
         }
 
@@ -469,15 +492,26 @@ public sealed class LyricsOverlay : UserControl
         }
     }
 
+    void UpdateLineStylesAround(int prev, int cur)
+    {
+        if (prev < -1)
+        {
+            for (var i = 0; i < _visuals.Count; i++) ApplyLineStyle(i);
+            return;
+        }
+        var lo = Math.Max(0, Math.Min(prev, cur) - 4);
+        var hi = Math.Min(_visuals.Count - 1, Math.Max(prev, cur) + 4);
+        for (var i = lo; i <= hi; i++) ApplyLineStyle(i);
+    }
+
     void ApplyLineStyle(int i)
     {
         if (i < 0 || i >= _visuals.Count || _doc is not { Synced: true }) return;
         var v = _visuals[i];
         var active = i == _activeIdx;
         var dist = _activeIdx < 0 ? Math.Abs(i) : Math.Abs(i - _activeIdx);
-        v.Root.Opacity = active ? 1.0 : dist == 1 ? 0.42 : dist == 2 ? 0.30 : 0.22;
+        v.Root.Opacity = active ? 1.0 : dist == 1 ? 0.42 : dist == 2 ? 0.28 : 0.18;
         v.Root.RenderTransform = TransformOperations.Parse(active ? "scale(1)" : "scale(0.95)");
-        v.Root.Effect = active ? null : dist == 1 ? new BlurEffect { Radius = 0.8 } : new BlurEffect { Radius = Math.Min(3.0, dist * 0.9) };
         if (!active && v.Line.Words != null)
         {
             v.Text.Inlines!.Clear();
@@ -523,6 +557,32 @@ public sealed class LyricsOverlay : UserControl
         _lastAutoY = next;
         _scroll.Offset = new Vector(_scroll.Offset.X, next);
         if (_autoScrolling) RequestAutoFrame();
+    }
+
+    internal ScrollViewer GetScrollViewer() => _scroll;
+    internal void ShowBench(Track t, LyricsDocument doc)
+    {
+        if (_host != null) _host.SetMainDockVisible(false);
+        IsVisible = true; Opacity = 1;
+        _loadedTrack = t; _cover.Source = t.Cover; LoadAmbientBg(t.Cover);
+        _title.Text = t.DisplayTitle; _sub.Text = $"{t.Artist} — {t.Album}";
+        _hrBadge.IsVisible = t.IsHiRes; _audioSpec.Text = "FLAC · 24-bit / 96 kHz"; _specBadge.IsVisible = true;
+        _seek.Maximum = t.Duration;
+        BuildLyricsUi(doc);
+    }
+    internal void StepBench(double posSec)
+    {
+        _settingUi = true; _seek.Value = Math.Min(posSec, _seek.Maximum); _settingUi = false;
+        UpdateTimeLabels(posSec, _seek.Maximum);
+        if (_doc is not { Synced: true } || _visuals.Count == 0) return;
+        var idx = Lyrics.ActiveIndex(_cachedLines, posSec);
+        if (idx != _activeIdx)
+        {
+            var prev = _activeIdx;
+            _activeIdx = idx;
+            UpdateLineStylesAround(prev, idx);
+            if (idx >= 0) ScrollToLine(idx);
+        }
     }
 
     void UpdateTimeLabels(double pos, double dur)

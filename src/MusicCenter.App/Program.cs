@@ -18,10 +18,17 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Contains("--self-test")) return SelfTest.Run();
+        if (args.Contains("--bench-ui")) return UiBench.Run();
         Args = args;
         return Build().StartWithClassicDesktopLifetime(args);
     }
     public static AppBuilder Build() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont()
+        .With(new Win32PlatformOptions
+        {
+            RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Wgl, Win32RenderingMode.Software],
+            CompositionMode = [Win32CompositionMode.LowLatencyDxgiSwapChain, Win32CompositionMode.WinUIComposition, Win32CompositionMode.DirectComposition]
+        })
+        .With(new SkiaOptions { MaxGpuResourceSizeBytes = 256 * 1024 * 1024 })
         .With(new FontManagerOptions { FontFallbacks = Fallbacks() })
         .With(new MacOSPlatformOptions { ShowInDock = true });
     // Inter has no CJK glyphs; name the system font so Han characters use local forms.
@@ -36,11 +43,20 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d)
         {
-            var lib = new Library(new AppPaths(), Shrink); L.Init(lib.Settings.Language); SetTheme(lib.Settings.Theme);
+            var benchIdx = Array.IndexOf(d.Args ?? [], "--bench-ui-internal");
+            var benchDir = benchIdx >= 0 && benchIdx + 1 < (d.Args?.Length ?? 0) ? d.Args![benchIdx + 1] : null;
+            var lib = new Library(benchDir != null ? new AppPaths(Path.Combine(benchDir, "data")) : new AppPaths(), Shrink); L.Init(lib.Settings.Language); SetTheme(lib.Settings.Theme);
             var w = new MainWindow(lib, new DeviceOutput()); d.MainWindow = w; d.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            if (this.TryGetFeature<IActivatableLifetime>() is { } al)
-                al.Activated += (_, e) => { if (e is FileActivatedEventArgs f) w.OpenFiles(f.Files.Select(x => x.TryGetLocalPath()).OfType<string>().ToList()); };
-            if (Program.Args.Where(a => File.Exists(a) || Directory.Exists(a)).ToList() is { Count: > 0 } files) w.Opened += (_, _) => w.OpenFiles(files);
+            if (benchDir != null)
+            {
+                w.Opened += async (_, _) => await UiBench.Execute(w, benchDir, d);
+            }
+            else
+            {
+                if (this.TryGetFeature<IActivatableLifetime>() is { } al)
+                    al.Activated += (_, e) => { if (e is FileActivatedEventArgs f) w.OpenFiles(f.Files.Select(x => x.TryGetLocalPath()).OfType<string>().ToList()); };
+                if (Program.Args.Where(a => File.Exists(a) || Directory.Exists(a)).ToList() is { Count: > 0 } files) w.Opened += (_, _) => w.OpenFiles(files);
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

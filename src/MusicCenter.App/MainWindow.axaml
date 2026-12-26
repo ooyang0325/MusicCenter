@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="using:MusicCenter.App" x:Class="MusicCenter.App.MainWindow"
-        Title="Music Center" Icon="avares://MusicCenter/Assets/icon.png" Width="1280" Height="830" MinWidth="962" MinHeight="640" WindowStartupLocation="CenterScreen" TransparencyLevelHint="AcrylicBlur, None" DragDrop.AllowDrop="True">
+        Title="Music Center" Icon="avares://MusicCenter/Assets/icon.png" Width="1280" Height="830" MinWidth="962" MinHeight="640" WindowStartupLocation="CenterScreen" DragDrop.AllowDrop="True">
   <Panel>
-  <DockPanel>
+  <DockPanel Name="MainDock">
     <NativeMenuBar DockPanel.Dock="Top" />
     <!-- player -->
     <Border DockPanel.Dock="Top" Height="80" Classes="dock-top">
@@ -137,25 +137,7 @@
           </Border>
           <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple" ScrollViewer.HorizontalScrollBarVisibility="Auto">
             <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow">
-              <StackPanel Orientation="Horizontal" Margin="12,0,16,0" Background="Transparent">
-                <Panel Width="40"><TextBlock Text="{Binding No}" Classes="cell sec" FontSize="{DynamicResource FsSm}" IsVisible="{Binding !IsCurrent}" /><PathIcon Data="{StaticResource IPlay}" Foreground="{DynamicResource Accent}" Width="12" Height="12" HorizontalAlignment="Left" IsVisible="{Binding IsCurrent}" /></Panel>
-                <Grid Width="{Binding Cols.TitleW}" ColumnDefinitions="Auto,*">
-                  <a:CoverImage Source="{Binding T.Cover}" Width="{DynamicResource TrackCoverSize}" Height="{DynamicResource TrackCoverSize}" Radius="5" Decode="72" Margin="0,0,12,0" />
-                  <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding Title}" Classes.playing="{Binding IsCurrent}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-                <Panel Width="{Binding Cols.HrW}" IsVisible="{Binding Cols.ShowHr}"><Border Classes="hr" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding T.IsHiRes}"><TextBlock Text="HR" /></Border></Panel>
-                <TextBlock Width="{Binding Cols.ArtistW}" IsVisible="{Binding Cols.ShowArtist}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" Text="{Binding Artist}" Margin="0,0,10,0" />
-                <TextBlock Width="{Binding Cols.AlbumW}" IsVisible="{Binding Cols.ShowAlbum}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" Text="{Binding Album}" Margin="0,0,10,0" />
-                <Panel Width="{Binding Cols.RatingW}" IsVisible="{Binding Cols.ShowRating}"><a:Stars Value="{Binding Rating, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Center" /></Panel>
-                <TextBlock Width="{Binding Cols.FormatW}" IsVisible="{Binding Cols.ShowFormat}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" FontSize="{DynamicResource FsSm}" Text="{Binding Format}" Margin="0,0,10,0" />
-                <TextBlock Width="{Binding Cols.LengthW}" IsVisible="{Binding Cols.ShowLength}" Classes="sec" Classes.playing="{Binding IsCurrent}" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding Length}" FontFeatures="tnum" />
-                <TextBlock Width="{Binding Cols.SizeW}" IsVisible="{Binding Cols.ShowSize}" Classes="sec" Classes.playing="{Binding IsCurrent}" FontSize="{DynamicResource FsSm}" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding FileSize}" FontFeatures="tnum" />
-                <TextBlock Width="{Binding Cols.GenreW}" IsVisible="{Binding Cols.ShowGenre}" Classes="cell sec" Classes.playing="{Binding IsCurrent}" FontSize="{DynamicResource FsSm}" Text="{Binding Genre}" Margin="0,0,10,0" />
-                <TextBlock Width="{Binding Cols.YearW}" IsVisible="{Binding Cols.ShowYear}" Classes="sec" Classes.playing="{Binding IsCurrent}" FontSize="{DynamicResource FsSm}" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding Year}" FontFeatures="tnum" />
-                <TextBlock Width="{Binding Cols.PlaysW}" IsVisible="{Binding Cols.ShowPlays}" Classes="sec" Classes.playing="{Binding IsCurrent}" FontSize="{DynamicResource FsSm}" VerticalAlignment="Center" TextAlignment="Right" Padding="0,0,12,0" Text="{Binding Plays}" FontFeatures="tnum" />
-              </StackPanel>
-            </DataTemplate></ListBox.ItemTemplate>
+            <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow"><a:TrackRowControl /></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
         </DockPanel>
         <ListBox Name="Tiles" Classes="tiles" IsVisible="False" Padding="12,0">

@@ -41,6 +41,7 @@ public sealed class SongColumnsModel : INotifyPropertyChanged
     }
     public void ResetWidths() { foreach (var (k, v) in DefaultWidths) _w[k] = v; NotifyAll(); }
     static string WidthProp(string k) => k switch { "title" => nameof(TitleW), "hr" => nameof(HrW), "artist" => nameof(ArtistW), "album" => nameof(AlbumW), "rating" => nameof(RatingW), "format" => nameof(FormatW), "length" => nameof(LengthW), "size" => nameof(SizeW), "genre" => nameof(GenreW), "year" => nameof(YearW), "plays" => nameof(PlaysW), _ => "" };
+    public void NotifyDisplayChanged() => NotifyAll();
     void NotifyAll() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
 
     public double TitleW => _w["title"]; public double HrW => _w["hr"]; public double ArtistW => _w["artist"]; public double AlbumW => _w["album"];

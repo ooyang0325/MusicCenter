@@ -2,10 +2,7 @@
   <Styles.Resources>
     <FontFamily x:Key="AppFont">SF Pro Text, SF Pro Display, -apple-system, BlinkMacSystemFont, PingFang TC, Hiragino Sans, Segoe UI Variable Text, Microsoft JhengHei UI, Inter, sans-serif</FontFamily>
   </Styles.Resources>
-  <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource Bg}" /><Setter Property="FontFamily" Value="{StaticResource AppFont}" /><Setter Property="FontSize" Value="14" /><Setter Property="Foreground" Value="{DynamicResource Fg}" /></Style>
-  <Style Selector="Window.text-s"><Setter Property="FontSize" Value="12.5" /></Style>
-  <Style Selector="Window.text-l"><Setter Property="FontSize" Value="16" /></Style>
-  <Style Selector="Window.list-narrow ListBox.tracks ListBoxItem"><Setter Property="Height" Value="44" /><Setter Property="Margin" Value="8,1" /></Style>
+  <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource Bg}" /><Setter Property="FontFamily" Value="{StaticResource AppFont}" /><Setter Property="FontSize" Value="{DynamicResource FsBase}" /><Setter Property="Foreground" Value="{DynamicResource Fg}" /></Style>
   <Style Selector="Window.translucent"><Setter Property="Background" Value="{DynamicResource BgGlass}" /></Style>
   <Style Selector="TextBlock"><Setter Property="LetterSpacing" Value="0.6" /><Setter Property="LineHeight" Value="22" /></Style>
   <Style Selector="Button, TextBox, ComboBox, CheckBox, MenuItem"><Setter Property="LetterSpacing" Value="0.5" /></Style>
@@ -46,7 +43,7 @@
   <Style Selector="Button.icon:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
   <Style Selector="Button.icon.on:pointerover /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource AccentText}" /></Style>
   <Style Selector="Button.head">
-    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource Fg2}" />
+    <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="FontSize" Value="{DynamicResource FsSm}" /><Setter Property="Foreground" Value="{DynamicResource Fg2}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.head:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource Fg}" /></Style>
@@ -55,9 +52,9 @@
   <Style Selector="TextBlock.sec"><Setter Property="Foreground" Value="{DynamicResource Fg2}" /></Style>
   <Style Selector="TextBlock.cell"><Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,14,0" /></Style>
   <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
-  <Style Selector="ListBox.tracks ListBoxItem"><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="8,4" /><Setter Property="Height" Value="56" /><Setter Property="CornerRadius" Value="8" /><Setter Property="ClipToBounds" Value="True" /><Setter Property="a:Squircle.ClipRadius" Value="8" /></Style>
+  <Style Selector="ListBox.tracks ListBoxItem"><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="{DynamicResource TrackRowMargin}" /><Setter Property="Height" Value="{DynamicResource TrackRowH}" /><Setter Property="CornerRadius" Value="8" /><Setter Property="ClipToBounds" Value="True" /><Setter Property="a:Squircle.ClipRadius" Value="8" /></Style>
   <Style Selector="ListBox.tracks ListBoxItem /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="CornerRadius" Value="8" /><Setter Property="Transitions"><Transitions><BrushTransition Property="Background" Duration="0:0:0.15" /></Transitions></Setter></Style>
-  <Style Selector="ListBox.nav ListBoxItem"><Setter Property="Padding" Value="12,5" /><Setter Property="Margin" Value="8,3,12,3" /><Setter Property="Height" Value="44" /><Setter Property="CornerRadius" Value="6" /><Setter Property="ClipToBounds" Value="True" /><Setter Property="a:Squircle.ClipRadius" Value="6" /></Style>
+  <Style Selector="ListBox.nav ListBoxItem"><Setter Property="Padding" Value="12,5" /><Setter Property="Margin" Value="8,3,12,3" /><Setter Property="Height" Value="{DynamicResource NavRowH}" /><Setter Property="CornerRadius" Value="6" /><Setter Property="ClipToBounds" Value="True" /><Setter Property="a:Squircle.ClipRadius" Value="6" /></Style>
   <Style Selector="ListBox.nav ListBoxItem /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="CornerRadius" Value="6" /><Setter Property="Transitions"><Transitions><BrushTransition Property="Background" Duration="0:0:0.18" /></Transitions></Setter></Style>
   <Style Selector="ListBox.nav ListBoxItem StackPanel"><Setter Property="RenderTransform" Value="translateX(0px)" /><Setter Property="Transitions"><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></Setter></Style>
   <Style Selector="ListBox.nav ListBoxItem:selected StackPanel"><Setter Property="RenderTransform" Value="translateX(3px)" /></Style>

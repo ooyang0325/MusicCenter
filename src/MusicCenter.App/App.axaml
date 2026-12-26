@@ -49,6 +49,16 @@
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius><CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+      <x:Double x:Key="FsBase">14</x:Double>
+      <x:Double x:Key="FsSm">12</x:Double>
+      <x:Double x:Key="FsMd">13</x:Double>
+      <x:Double x:Key="FsNav">14</x:Double>
+      <x:Double x:Key="FsSub">16</x:Double>
+      <x:Double x:Key="FsTitle">30</x:Double>
+      <x:Double x:Key="NavRowH">44</x:Double>
+      <x:Double x:Key="TrackRowH">56</x:Double>
+      <Thickness x:Key="TrackRowMargin">8,4</Thickness>
+      <x:Double x:Key="TrackCoverSize">38</x:Double>
       <FontFamily x:Key="AppFont">SF Pro Text, SF Pro Display, -apple-system, BlinkMacSystemFont, PingFang TC, Hiragino Sans, Segoe UI Variable Text, Microsoft JhengHei UI, Inter, sans-serif</FontFamily>
       <StreamGeometry x:Key="IPlay">M7,4 L20,12 L7,20 Z</StreamGeometry>
       <StreamGeometry x:Key="IPause">M6,4 H10 V20 H6 Z M14,4 H18 V20 H14 Z</StreamGeometry>

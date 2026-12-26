@@ -92,9 +92,24 @@ public partial class MainWindow : Window
     internal void ApplyDisplaySettings()
     {
         var s = Lib.Settings;
-        Classes.Set("text-s", s.TextSize == "S");
-        Classes.Set("text-l", s.TextSize == "L");
-        Classes.Set("list-narrow", s.ListSpacing == "narrow");
+        var res = Application.Current!.Resources;
+        var (scale, fsBase, fsSm, fsMd, fsNav, fsSub, fsTitle, navH) = s.TextSize switch
+        {
+            "S" => (0.86, 12.0, 10.5, 11.5, 12.5, 14.0, 25.0, 38.0),
+            "L" => (1.18, 16.5, 14.0, 15.0, 16.5, 18.5, 36.0, 50.0),
+            _ => (1.0, 14.0, 12.0, 13.0, 14.0, 16.0, 30.0, 44.0)
+        };
+        var narrow = s.ListSpacing == "narrow";
+        res["FsBase"] = fsBase;
+        res["FsSm"] = fsSm;
+        res["FsMd"] = fsMd;
+        res["FsNav"] = fsNav;
+        res["FsSub"] = fsSub;
+        res["FsTitle"] = fsTitle;
+        res["NavRowH"] = navH;
+        res["TrackRowH"] = narrow ? Math.Round(34.0 * scale) : Math.Round(56.0 * scale);
+        res["TrackRowMargin"] = narrow ? new Thickness(8, 0) : new Thickness(8, 4);
+        res["TrackCoverSize"] = narrow ? Math.Round(24.0 * scale) : Math.Round(38.0 * scale);
     }
     void TrySave() { if (!Lib.Dirty) return; try { SaveState(); Lib.Save(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status(L.F("errorx", e.Message)); } }
     void SaveState()

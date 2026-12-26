@@ -32,6 +32,8 @@ public sealed class Player : IDisposable
     public string? ActiveDsdKind => Pipe.Current switch { { IsNativeDsd: true } => "DSD Native", { IsDop: true } => "DoP", _ => null };
     public bool DseeActive => Pipe.Current?.DseeActive == true;
     public Func<Track, DseeUltimatePipeline?>? DseeFactory { get; set; }
+    /// <summary>Optional continuation provider for "All Range" playback when the current queue finishes.</summary>
+    public Func<Track?, IReadOnlyList<Track>?>? GetNextList { get; set; }
     public double Position => Loaded ? Pipe.Position : _resumeAt;
     double _resumeAt;
 
@@ -116,12 +118,19 @@ public sealed class Player : IDisposable
 
     public void Next()
     {
+        Track? last = null;
+        var exhausted = false;
         lock (_orderLock)
         {
             if (_order.Count == 0) return;
             if (_pos + 1 < _order.Count) _pos++;
             else if (Repeat == RepeatMode.All) Wrap();
-            else { Unload(); Changed?.Invoke(); return; }
+            else { last = Current; exhausted = true; }
+        }
+        if (exhausted)
+        {
+            if (GetNextList?.Invoke(last) is { Count: > 0 } nextList) { Play(nextList, 0, true); return; }
+            Unload(); Changed?.Invoke(); return;
         }
         Load(1);
     }

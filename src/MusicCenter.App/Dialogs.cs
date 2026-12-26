@@ -279,6 +279,7 @@ public static partial class Dialogs
         pb.Children.Add(norm);
         var cfOpts = new (string Id, string Text)[] { ("0", L.T("off")), ("2", L.F("seconds", 2)), ("4", L.F("seconds", 4)), ("6", L.F("seconds", 6)), ("8", L.F("seconds", 8)), ("12", L.F("seconds", 12)) };
         pb.Children.Add(Row("crossfade", Combo(cfOpts, ((int)s.CrossfadeSeconds).ToString(), v => { s.CrossfadeSeconds = int.Parse(v); owner.ApplyAudioEffects(); })));
+        pb.Children.Add(Row("playbackrange", Combo([("all", L.T("rangeall")), ("selected", L.T("rangeselected"))], s.PlaybackRange, v => s.PlaybackRange = v)));
         var dsee = new CheckBox { Content = L.T("dseeon"), IsChecked = s.DseeEnabled, Margin = new Thickness(0, 8, 0, 0) };
         dsee.IsCheckedChanged += (_, _) => { s.DseeEnabled = dsee.IsChecked == true; owner.Lib.MarkDirty(); owner.ReloadCurrentForDsee(); };
         pb.Children.Add(dsee);

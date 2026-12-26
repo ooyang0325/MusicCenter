@@ -137,6 +137,9 @@ public static class L
         ["relocatefolder"] = ["從資料夾批次重新定位…", "Relocate from Folder…", "フォルダーから一括再指定…"],
         ["relocated"] = ["已重新定位 {0} 首歌曲。", "Relocated {0} song(s).", "{0} 曲を再指定しました。"],
         ["removeall"] = ["全部移除", "Remove All", "すべて削除"],
+        ["playbackrange"] = ["歌曲播放範圍", "Song Playback Range", "曲の再生範囲"],
+        ["rangeall"] = ["全部範圍（自動續播下一個清單）", "All Range (continue with next list)", "すべての範囲（次のリストを続けて再生）"],
+        ["rangeselected"] = ["所選範圍（僅播放目前清單）", "Selected Range (current list only)", "選択した範囲（現在のリストのみ再生）"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

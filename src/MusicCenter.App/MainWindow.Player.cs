@@ -17,6 +17,7 @@ public partial class MainWindow
     {
         var s = Lib.Settings;
         Player.DseeFactory = CreateDseeForTrack;
+        Player.GetNextList = NextListAfter;
         Player.SetRepeat(s.Repeat); Player.SetShuffle(s.Shuffle); Player.SetDevice(s.OutputDevice); ApplyEq(); ApplyVolume(); ApplyAudioEffects();
         BPlay.Click += (_, _) => Player.Toggle(); BNext.Click += (_, _) => Player.Next(); BPrev.Click += (_, _) => Player.Previous();
         BShuffle.Click += (_, _) => SetShuffle(!Player.Shuffle); BRepeat.Click += (_, _) => { var r = (RepeatMode)(((int)Player.Repeat + 2) % 3); Player.SetRepeat(r); s.Repeat = r; Lib.MarkDirty(); };
@@ -76,6 +77,26 @@ public partial class MainWindow
         if (Player.OutputMode != wantMode) { Player.SetOutputMode(wantMode); s.OutputDevice = null; }
         var wantDsd = s.DsdMode switch { "native" => DsdMode.Native, "dop" => DsdMode.Dop, "pcm" => DsdMode.Pcm, _ => DsdMode.Auto };
         if (Player.DsdMode != wantDsd) Player.SetDsdMode(wantDsd);
+    }
+    IReadOnlyList<Track>? NextListAfter(Track? last)
+    {
+        if (Lib.Settings.PlaybackRange != "all" || last == null) return null;
+        if (_page.Kind == "playlist" && Lib.Playlists.Count > 1)
+        {
+            var pi = Lib.Playlists.ToList().FindIndex(p => p.Id == _page.Arg);
+            if (pi >= 0)
+            {
+                for (var i = pi + 1; i < Lib.Playlists.Count; i++)
+                {
+                    var tr = Lib.TracksOf(Lib.Playlists[i]);
+                    if (tr.Count > 0) return tr;
+                }
+            }
+        }
+        var albums = Lib.Albums;
+        var ai = albums.ToList().FindIndex(a => a.Tracks.Contains(last));
+        if (ai >= 0 && ai + 1 < albums.Count) return albums[ai + 1].Tracks;
+        return null;
     }
     DseeUltimatePipeline? CreateDseeForTrack(Track t)
     {

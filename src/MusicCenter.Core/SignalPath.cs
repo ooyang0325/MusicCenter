@@ -126,21 +126,25 @@ public static class SignalPath
         var exclusive = tel?.Exclusive ?? (player.OutputMode != AudioOutputMode.Shared);
         var devName = tel is { DeviceName.Length: > 0 } ? tel.DeviceName : (player.Device ?? "System Default");
         var srcRate = src?.Rate > 0 ? src.Rate : t.SampleRate;
-        var winMix = !exclusive && OperatingSystem.IsWindows() ? WasapiDopOutput.QuerySharedMixFormat(devName == "System Default" ? null : devName) : null;
+        int? osMixRate = !exclusive
+            ? (OperatingSystem.IsWindows() ? WasapiDopOutput.QuerySharedMixFormat(devName == "System Default" ? null : devName)?.SampleRate
+                : OperatingSystem.IsMacOS() ? CoreAudioDopOutput.QueryCurrentNominalRate(devName == "System Default" ? null : devName)
+                : null)
+            : null;
         if (!exclusive)
         {
             var osMixer = OperatingSystem.IsWindows() ? "Windows WASAPI Shared Mixer"
                 : OperatingSystem.IsMacOS() ? "macOS CoreAudio Mixer"
                 : "Linux Audio Mixer (PipeWire / PulseAudio)";
-            var mixNote = winMix is { SampleRate: > 0 } wm
-                ? (wm.SampleRate != srcRate ? $"{osMixer} · Resampled {FmtRate(srcRate)} → {FmtRate(wm.SampleRate)}" : $"{osMixer} · {FmtRate(wm.SampleRate)}")
+            var mixNote = osMixRate is > 0 and var mr
+                ? (mr != srcRate ? $"{osMixer} · Resampled {FmtRate(srcRate)} → {FmtRate(mr)}" : $"{osMixer} · {FmtRate(mr)}")
                 : $"{osMixer} (shared / system resampling)";
             stages.Add(new SignalStage(SignalStageKind.Mixer, "OS Mixer", mixNote, SignalQuality.HighQuality));
             overall = Combine(overall, SignalQuality.HighQuality);
         }
 
         // 8. Output stage
-        var outRate = winMix is { SampleRate: > 0 } wm2 ? wm2.SampleRate : (tel is { SampleRate: > 0 } ? tel.SampleRate : srcRate);
+        var outRate = osMixRate is > 0 and var mr2 ? mr2 : (tel is { SampleRate: > 0 } ? tel.SampleRate : srcRate);
         var driver = tel?.Driver ?? (player.OutputMode switch
         {
             AudioOutputMode.Asio => "ASIO",

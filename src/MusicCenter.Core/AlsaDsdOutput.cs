@@ -77,7 +77,7 @@ internal sealed class AlsaDsdOutput : IDisposable
             if (snd_pcm_open(out pcm, alsaName, SND_PCM_STREAM_PLAYBACK, 0) < 0 || pcm == IntPtr.Zero) return desiredRate;
             if (snd_pcm_hw_params_malloc(out hw) < 0 || hw == IntPtr.Zero) return desiredRate;
             if (snd_pcm_hw_params_any(pcm, hw) < 0) return desiredRate;
-            return DeviceOutput.RankRates(desiredRate, sr => snd_pcm_hw_params_test_rate(pcm, hw, (uint)sr, 0) == 0);
+            return DeviceOutput.RankRates(desiredRate, sr => snd_pcm_hw_params_test_rate(pcm, hw, (uint)sr, 0) == 0, 48000);
         }
         catch { return desiredRate; }
         finally

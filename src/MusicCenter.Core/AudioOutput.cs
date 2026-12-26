@@ -138,8 +138,8 @@ public sealed class DeviceOutput : IAudioOutput
             {
                 _wasapiDop = new WasapiDopOutput();
                 _wasapiDop.Open(device, rate, source, dop: wantDop, desiredBits: wantBits);
-                _name = device; _rate = rate; _bitDepth = wantDop ? 24 : _wasapiDop.ValidBits; _nativeDsd = false; _dop = wantDop;
-                Telemetry = new(wantDop ? "WASAPI Exclusive (DoP)" : "WASAPI Exclusive", _wasapiDop.ResolvedDeviceName, wantDop ? "24-bit int DoP" : $"{_wasapiDop.ValidBits}-bit int", rate, true);
+                _name = device; _rate = _wasapiDop.ActualRate; _bitDepth = wantDop ? 24 : _wasapiDop.ValidBits; _nativeDsd = false; _dop = wantDop;
+                Telemetry = new(wantDop ? "WASAPI Exclusive (DoP)" : "WASAPI Exclusive", _wasapiDop.ResolvedDeviceName, wantDop ? "24-bit int DoP" : $"{_wasapiDop.ValidBits}-bit int", _wasapiDop.ActualRate, true);
                 return;
             }
             catch
@@ -199,7 +199,9 @@ public sealed class DeviceOutput : IAudioOutput
                 _dev.MasterMixer.AddComponent(_feed);
                 _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
                 var osDrv = OperatingSystem.IsWindows() ? "WASAPI" : OperatingSystem.IsMacOS() ? "CoreAudio" : "ALSA";
-                var actualRate = _dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate;
+                var actualRate = OperatingSystem.IsMacOS()
+                    ? (CoreAudioDopOutput.QueryCurrentNominalRate(info?.Name ?? device) ?? (_dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate))
+                    : (_dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate);
                 Telemetry = new($"{osDrv} {(_mode == AudioOutputMode.Exclusive ? "Exclusive" : "Shared")}", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), actualRate, _mode == AudioOutputMode.Exclusive);
                 return;
             }
@@ -230,7 +232,9 @@ public sealed class DeviceOutput : IAudioOutput
                     _dev.MasterMixer.AddComponent(_feed);
                     _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
                     var osDrv = OperatingSystem.IsWindows() ? "WASAPI" : OperatingSystem.IsMacOS() ? "CoreAudio" : "ALSA";
-                    var actualRate = _dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate;
+                    var actualRate = OperatingSystem.IsMacOS()
+                        ? (CoreAudioDopOutput.QueryCurrentNominalRate(info?.Name ?? device) ?? (_dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate))
+                        : (_dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate);
                     Telemetry = new($"{osDrv} Shared (Fallback)", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), actualRate, false);
                     return;
                 }

@@ -21,6 +21,7 @@ internal sealed class WasapiDopOutput : IDisposable
     static Guid IID_IMMDeviceEnumerator = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
     static Guid IID_IAudioClient = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
     static Guid IID_IAudioRenderClient = new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
+    static Guid IID_IAudioClock = new("CD63314F-3FBA-4a1b-812C-EF96358728E7");
     static Guid KSDATAFORMAT_SUBTYPE_PCM = new("00000001-0000-0010-8000-00aa00389b71");
     static PROPERTYKEY PKEY_Device_FriendlyName = new() { fmtid = new("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
     static PROPERTYKEY PKEY_Device_EnumeratorName = new() { fmtid = new("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 24 };
@@ -54,6 +55,7 @@ internal sealed class WasapiDopOutput : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DVoidCall(IntPtr t);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DSetEvent(IntPtr t, IntPtr hEvent);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetService(IntPtr t, ref Guid iid, out IntPtr ppv);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetFrequency(IntPtr t, out ulong freq);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBuffer(IntPtr t, uint frames, out IntPtr data);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DReleaseBuffer(IntPtr t, uint frames, uint flags);
 
@@ -198,6 +200,25 @@ internal sealed class WasapiDopOutput : IDisposable
         V<DGetBufSize>(_client, 4)(_client, out _bufFrames);
         hr = V<DGetService>(_client, 14)(_client, ref IID_IAudioRenderClient, out _render);
         if (hr < 0 || _render == IntPtr.Zero) { Close(); throw new InvalidOperationException($"IAudioRenderClient failed (0x{hr:X8})."); }
+
+        // Verify hardware stream clock via IAudioClock::GetFrequency (in Exclusive PCM, frequency == nAvgBytesPerSec or nSamplesPerSec)
+        if (V<DGetService>(_client, 14)(_client, ref IID_IAudioClock, out IntPtr clockPtr) >= 0 && clockPtr != IntPtr.Zero)
+        {
+            try
+            {
+                if (V<DGetFrequency>(clockPtr, 3)(clockPtr, out ulong freq) >= 0 && freq > 0)
+                {
+                    ulong blockAlign = (ulong)(2 * (_bitsPerSample / 8));
+                    ulong expectedBytes = (ulong)rate * blockAlign;
+                    if (freq != expectedBytes && freq != (ulong)rate && blockAlign > 0 && freq % blockAlign == 0)
+                    {
+                        var clockRate = (int)(freq / blockAlign);
+                        if (clockRate is >= 8000 and <= 768000) ActualRate = clockRate;
+                    }
+                }
+            }
+            finally { Marshal.Release(clockPtr); }
+        }
     }
 
     public static bool SupportsAutoDop(string? deviceName)
@@ -298,15 +319,6 @@ internal sealed class WasapiDopOutput : IDisposable
                 }
 
                 var sharedFallback = QuerySharedMixFormatWin(deviceName)?.SampleRate ?? 48000;
-                // Internal laptop SoundWire / Intel SST smart-amp speakers and Bluetooth endpoints
-                // often report S_OK for up to 192 kHz on their virtual driver pin even though the
-                // physical speaker DSP is fixed to the device's mix/device format (typically 48 kHz).
-                var bus = ReadStringProp(devPtr, ref PKEY_Device_EnumeratorName) ?? "";
-                if (bus.Equals("SOUNDWIRE", StringComparison.OrdinalIgnoreCase)
-                    || bus.Equals("INTELAUDIO", StringComparison.OrdinalIgnoreCase)
-                    || bus.StartsWith("BTH", StringComparison.OrdinalIgnoreCase))
-                    return sharedFallback;
-
                 return DeviceOutput.RankRates(desiredRate, Supports, sharedFallback);
             }
             finally

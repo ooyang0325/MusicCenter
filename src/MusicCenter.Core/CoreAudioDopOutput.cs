@@ -330,6 +330,18 @@ internal sealed class CoreAudioDopOutput : IDisposable
 
     public void Dispose() => Close();
 
+    public static int? QueryCurrentNominalRate(string? deviceName)
+    {
+        if (!OperatingSystem.IsMacOS()) return null;
+        try
+        {
+            uint devId = FindDevice(deviceName);
+            if (devId == 0) return null;
+            return GetProperty(devId, PropNominalSampleRate, ScopeGlobal, out double sr) && sr > 0 ? (int)Math.Round(sr) : null;
+        }
+        catch { return null; }
+    }
+
     public static int FindBestRate(string? deviceName, int desiredRate)
     {
         if (!OperatingSystem.IsMacOS() || desiredRate <= 0) return desiredRate;
@@ -343,19 +355,20 @@ internal sealed class CoreAudioDopOutput : IDisposable
         {
             uint devId = FindDevice(deviceName);
             if (devId == 0) return desiredRate;
+            int? curRate = GetProperty(devId, PropNominalSampleRate, ScopeGlobal, out double sr0) && sr0 > 0 ? (int)Math.Round(sr0) : null;
             var addr = new AudioObjectPropertyAddress { Selector = PropAvailableNominalSampleRates, Scope = ScopeGlobal, Element = ElementMain };
-            if (AudioObjectGetPropertyDataSize(devId, ref addr, 0, IntPtr.Zero, out uint size) != 0 || size == 0) return desiredRate;
+            if (AudioObjectGetPropertyDataSize(devId, ref addr, 0, IntPtr.Zero, out uint size) != 0 || size == 0) return curRate ?? desiredRate;
             int count = (int)(size / (uint)Marshal.SizeOf<AudioValueRange>());
-            if (count <= 0) return desiredRate;
+            if (count <= 0) return curRate ?? desiredRate;
             var ranges = new AudioValueRange[count];
             var h = GCHandle.Alloc(ranges, GCHandleType.Pinned);
             try
             {
                 if (AudioObjectGetPropertyData(devId, ref addr, 0, IntPtr.Zero, ref size, h.AddrOfPinnedObject()) != 0)
-                    return desiredRate;
+                    return curRate ?? desiredRate;
             }
             finally { h.Free(); }
-            return DeviceOutput.RankRates(desiredRate, sr => ranges.Any(r => sr >= r.Minimum - 0.5 && sr <= r.Maximum + 0.5));
+            return DeviceOutput.RankRates(desiredRate, sr => ranges.Any(r => sr >= r.Minimum - 0.5 && sr <= r.Maximum + 0.5), curRate);
         }
         catch { return desiredRate; }
     }

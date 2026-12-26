@@ -3,7 +3,17 @@
 Works from Windows, macOS or Linux; needs the .NET 10 SDK. Results go to ../dist."""
 import os, shutil, stat, subprocess, sys, tarfile, zipfile, io, pathlib
 from concurrent.futures import ThreadPoolExecutor
-HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parent; DIST = ROOT / "dist"; VER = "1.0.0"
+HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parent; DIST = ROOT / "dist"
+def resolve_ver():
+    v = os.environ.get("APP_VERSION", "").strip().lstrip("vV")
+    if v: return v
+    try:
+        t = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip().lstrip("vV")
+        if t: return t
+    except Exception: pass
+    return "1.0.0"
+VER = resolve_ver()
+DOTNET_VER = VER if len(VER.split(".")) >= 3 else (VER + ".0" if "." in VER else VER + ".0.0")
 EXTS = "mp3 m4a mp4 aac flac wav aif aiff aifc wma dsf dff m3u m3u8".split()
 PLIST = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,7 +55,7 @@ def publish(rid):
     shutil.rmtree(out, ignore_errors=True)
     art = ROOT / "build" / ("obj-" + rid)   # separate intermediates, so platforms can build at the same time
     r = subprocess.run(["dotnet", "publish", str(ROOT / "src/MusicCenter.App"), "-c", "Release", "-r", rid, "--self-contained", "-o", str(out), "--artifacts-path", str(art),
-        "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:PublishTrimmed=true", "-p:TrimMode=partial", "-p:PublishReadyToRun=true", "-p:DebugType=none", "-p:SatelliteResourceLanguages=en", "-v", "q", "--nologo"], capture_output=True, text=True, encoding="utf8", errors="replace")
+        f"-p:Version={DOTNET_VER}", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:PublishTrimmed=true", "-p:TrimMode=partial", "-p:PublishReadyToRun=true", "-p:DebugType=none", "-p:SatelliteResourceLanguages=en", "-v", "q", "--nologo"], capture_output=True, text=True, encoding="utf8", errors="replace")
     if r.returncode: raise SystemExit(f"{rid}: publish failed\n{r.stdout[-3000:]}{r.stderr[-1000:]}")
     for p in list(out.rglob("*.pdb")) + list(out.rglob("*.dbg")): p.unlink()
     return out

@@ -39,40 +39,61 @@ jobs:
         include:
           - rid: win-x64
             os: windows-latest
-            artifact: dist/MusicCenter-win-x64.zip
+            ext: zip
           - rid: win-arm64
             os: windows-latest
-            artifact: dist/MusicCenter-win-arm64.zip
+            ext: zip
           - rid: osx-arm64
             os: macos-latest
-            artifact: dist/MusicCenter-1.0.0-osx-arm64.zip
+            ext: zip
           - rid: osx-x64
             os: macos-latest
-            artifact: dist/MusicCenter-1.0.0-osx-x64.zip
+            ext: zip
           - rid: linux-x64
             os: ubuntu-latest
-            artifact: dist/MusicCenter-1.0.0-linux-x64.tar.gz
+            ext: tar.gz
           - rid: linux-arm64
             os: ubuntu-latest
-            artifact: dist/MusicCenter-1.0.0-linux-arm64.tar.gz
+            ext: tar.gz
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $v = "${{ github.ref_name }}".TrimStart('v', 'V')
+          } else {
+            $tag = (git describe --tags --abbrev=0 2>$null)
+            $v = if ($tag) { $tag.Trim().TrimStart('v', 'V') + "-dev" } else { "0.0.0-dev" }
+          }
+          $base = ($v -split '-')[0]
+          $parts = $base -split '\.'
+          $dn = if ($parts.Count -ge 3) { $base } elseif ($parts.Count -eq 2) { "$base.0" } else { "$base.0.0" }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "dotnet_version=$dn" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "artifact=dist/MusicCenter-$v-${{ matrix.rid }}.${{ matrix.ext }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
       - name: Publish & verify (${{ matrix.rid }})
         if: startsWith(matrix.rid, 'win-')
         shell: pwsh
         run: |
           dotnet publish src/MusicCenter.App -c Release -r ${{ matrix.rid }} --self-contained -o dist/${{ matrix.rid }} `
+            -p:Version=${{ steps.ver.outputs.dotnet_version }} `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:PublishTrimmed=true -p:TrimMode=partial -p:PublishReadyToRun=true `
             -p:DebugType=none -p:SatelliteResourceLanguages=en
           Remove-Item dist/${{ matrix.rid }}/*.pdb -ErrorAction SilentlyContinue
           if ("${{ matrix.rid }}" -eq "win-x64") { .\dist\win-x64\MusicCenter.exe --self-test }
-          Compress-Archive -Path dist/${{ matrix.rid }}/* -DestinationPath dist/MusicCenter-${{ matrix.rid }}.zip -Force
+          Compress-Archive -Path dist/${{ matrix.rid }}/* -DestinationPath "${{ steps.ver.outputs.artifact }}" -Force
       - name: Package (${{ matrix.rid }})
         if: "!startsWith(matrix.rid, 'win-')"
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           python3 packaging/package.py ${{ matrix.rid }}
       - name: Self-test (linux-x64)
@@ -82,7 +103,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: MusicCenter-${{ matrix.rid }}
-          path: ${{ matrix.artifact }}
+          path: ${{ steps.ver.outputs.artifact }}
           if-no-files-found: error
 
   release:
@@ -102,6 +123,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            for old in $(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name'); do
+              gh release delete-asset "$GITHUB_REF_NAME" "$old" --yes || true
+            done
             gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" artifacts/* --generate-notes

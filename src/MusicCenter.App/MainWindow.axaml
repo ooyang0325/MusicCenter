@@ -113,17 +113,44 @@
         </ListBox>
         <ListBox Name="AlbumList" Classes="tracks" IsVisible="False" SelectionMode="Single">
           <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel VerticalAlignment="Top" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-          <ListBox.ItemTemplate><DataTemplate x:DataType="a:AlbumRow">
-            <Grid ColumnDefinitions="40,5*,3*,160" Margin="12,0,16,0" Background="Transparent">
-              <TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" />
-              <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,14,0">
-                <a:CoverImage Source="{Binding A.Cover}" Width="40" Height="40" Radius="6" Decode="96" Margin="0,0,14,0" />
-                <DockPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"><Border Classes="hr" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding A.IsHiRes}"><TextBlock Text="Hi-Res" /></Border><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="Medium" /></DockPanel>
+          <ListBox.DataTemplates>
+            <DataTemplate x:DataType="a:AlbumRow">
+              <Grid ColumnDefinitions="36,5*,3*,160" Margin="8,0,16,0" Background="Transparent">
+                <Button Classes="icon" Width="28" Height="28" Click="OnExpandAlbum" VerticalAlignment="Center" HorizontalAlignment="Center">
+                  <Panel>
+                    <PathIcon Data="{StaticResource IChevronRight}" Width="12" Height="12" IsVisible="{Binding !IsExpanded}" />
+                    <PathIcon Data="{StaticResource IChevronDown}" Width="12" Height="12" IsVisible="{Binding IsExpanded}" />
+                  </Panel>
+                </Button>
+                <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,14,0">
+                  <a:CoverImage Source="{Binding A.Cover}" Width="40" Height="40" Radius="6" Decode="96" Margin="0,0,14,0" />
+                  <DockPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"><Border Classes="hr" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding A.IsHiRes}"><TextBlock Text="Hi-Res" /></Border><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="Medium" /></DockPanel>
+                </Grid>
+                <TextBlock Grid.Column="2" Classes="cell sec" Text="{Binding Artist}" />
+                <TextBlock Grid.Column="3" Classes="sec" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Info}" FontSize="12" />
               </Grid>
-              <TextBlock Grid.Column="2" Classes="cell sec" Text="{Binding Artist}" />
-              <TextBlock Grid.Column="3" Classes="sec" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Info}" FontSize="12" />
-            </Grid>
-          </DataTemplate></ListBox.ItemTemplate>
+            </DataTemplate>
+            <DataTemplate x:DataType="a:SubTrackRow">
+              <Grid ColumnDefinitions="72,5*,3*,100,60" Margin="8,0,16,0" Background="Transparent">
+                <TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" Margin="36,0,0,0" />
+                <DockPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,14,0"><Border Classes="hr" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding T.IsHiRes}"><TextBlock Text="Hi-Res" /></Border><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" /></DockPanel>
+                <TextBlock Grid.Column="2" Classes="cell sec" Text="{Binding Artist}" />
+                <TextBlock Grid.Column="3" Classes="cell sec" FontSize="12" Text="{Binding Format}" />
+                <TextBlock Grid.Column="4" Classes="sec" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Length}" FontSize="12" FontFeatures="tnum" />
+              </Grid>
+            </DataTemplate>
+            <DataTemplate x:DataType="a:ArtistRow">
+              <Grid ColumnDefinitions="40,5*,3*,80" Margin="12,0,16,0" Background="Transparent">
+                <TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" />
+                <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,14,0">
+                  <a:CoverImage Source="{Binding Ar.Cover}" Width="40" Height="40" Radius="200" Decode="96" Margin="0,0,14,0" />
+                  <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="Medium" />
+                </Grid>
+                <TextBlock Grid.Column="2" Classes="cell sec" Text="{Binding Info}" FontSize="12" />
+                <TextBlock Grid.Column="3" Classes="sec" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Length}" FontSize="12" FontFeatures="tnum" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.DataTemplates>
         </ListBox>
         </Panel>
       </DockPanel>

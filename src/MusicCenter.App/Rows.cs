@@ -18,12 +18,30 @@ public sealed class TrackRow(Track t, int no, Action<Track> rated) : INotifyProp
 }
 public sealed class Tile { public string Title { get; init; } = ""; public string Sub { get; init; } = ""; public string? Cover { get; init; } public Page Target { get; init; } = null!; public double Width { get; init; } public double Side => Width - 16; public double Radius { get; init; } = 12; }
 public sealed class TileRow { public IReadOnlyList<Tile> Items { get; init; } = []; }
-public sealed class AlbumRow(Album a, int no)
+public sealed class AlbumRow(Album a, int no) : INotifyPropertyChanged
 {
+    static readonly PropertyChangedEventArgs ExpArgs = new(nameof(IsExpanded));
     public Album A => a; public int No => no;
     public string Title => a.Title == "" ? L.T("unknownalbum") : a.Title;
     public string Artist => a.IsCompilation ? L.T("various") : a.Artist == "" ? L.T("unknownartist") : a.Artist;
     public string Info => (a.Year > 0 ? $"{a.Year} · " : "") + L.F("nsongs", a.Tracks.Count);
+    bool _exp; public bool IsExpanded { get => _exp; set { if (_exp == value) return; _exp = value; PropertyChanged?.Invoke(this, ExpArgs); } }
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+public sealed class ArtistRow(Artist ar, int no)
+{
+    public Artist Ar => ar; public int No => no;
+    public string Name => ar.Name == "" ? L.T("unknownartist") : ar.Name;
+    public string Info => $"{L.F("nalbums", ar.Albums.Count)} · {L.F("nsongs", ar.Tracks.Count)}";
+    public string Length => Fmt.Time(ar.Tracks.Sum(t => t.Duration));
+}
+public sealed class SubTrackRow(Album album, Track t, int no)
+{
+    public Album Album => album; public Track T => t; public int No => no;
+    public string Title => t.DisplayTitle;
+    public string Artist => t.Artist == "" ? L.T("unknownartist") : t.Artist;
+    public string Format => Fmt.Format(t);
+    public string Length => Fmt.Time(t.Duration);
 }
 public sealed record Page(string Kind, string Arg = "");
 

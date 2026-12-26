@@ -274,4 +274,107 @@ public class NewFeaturesTests
         Assert.Equal("JPU901600001", ex.Isrc);
         Assert.Equal("Verified", ex.Comment);
     }
+
+    [Fact]
+    public async Task MissingFilesScanAndRelocateFromFolder()
+    {
+        using var d = new Temp();
+        var lib = new Library(new AppPaths(d["data"]));
+        var srcDir = Path.Combine(d.Dir, "orig"); Directory.CreateDirectory(srcDir);
+        var movedDir = Path.Combine(d.Dir, "moved"); Directory.CreateDirectory(movedDir);
+        var f1 = Path.Combine(srcDir, "track1.flac");
+        File.Copy(Temp.F("hr.flac"), f1);
+        await lib.Import([f1], a => { a(); return Task.CompletedTask; });
+        Assert.Empty(lib.FindMissingFiles());
+
+        var f2 = Path.Combine(movedDir, "track1.flac");
+        File.Move(f1, f2);
+        var missing = lib.FindMissingFiles();
+        Assert.Single(missing);
+
+        var relocated = lib.RelocateFromFolder(missing, movedDir);
+        Assert.Equal(1, relocated);
+        Assert.Empty(lib.FindMissingFiles());
+        Assert.Equal(f2, lib.Tracks[0].Path);
+    }
+
+    [Fact]
+    public async Task ArtistGroupingRespectsAlbumVsSongSetting()
+    {
+        using var d = new Temp();
+        var lib = new Library(new AppPaths(d["data"]));
+        var f1 = d.Fx("hr.flac", "a.flac");
+        Tags.Write(f1, new TagEdit { Album = "Collab", AlbumArtist = "Main Artist", Artist = "Main Artist; Guest Singer" });
+        await lib.Import([f1], a => { a(); return Task.CompletedTask; });
+
+        lib.Settings.ArtistGrouping = "album";
+        lib.Touch(true);
+        Assert.Single(lib.Artists);
+        Assert.Equal("Main Artist", lib.Artists[0].Name);
+
+        lib.Settings.ArtistGrouping = "song";
+        lib.Touch(true);
+        Assert.Equal(2, lib.Artists.Count);
+        Assert.Contains(lib.Artists, a => a.Name == "Guest Singer");
+    }
+
+    [Fact]
+    public void PlayerAllRangeContinuesToNextList()
+    {
+        using var d = new Temp();
+        var f1 = d.Fx("hr.flac", "1.flac");
+        var f2 = d.Fx("hr.flac", "2.flac");
+        var covers = new CoverCache(d["c"]);
+        var t1 = Tags.Read(f1, covers)!;
+        var t2 = Tags.Read(f2, covers)!;
+        using var fake = new FakeOutput();
+        using var player = new Player(fake, a => a());
+        player.GetNextList = last => last == t1 ? [t2] : null;
+        player.Play([t1], 0, true);
+        Assert.Equal(t1, player.Current);
+
+        player.Next();
+        Assert.Equal(t2, player.Current);
+
+        player.Next();
+        Assert.False(player.Playing);
+    }
+
+    [Fact]
+    public async Task DlnaServerServesDescriptionBrowseAndHttpRangeAudio()
+    {
+        using var d = new Temp();
+        var lib = new Library(new AppPaths(d["data"]));
+        var f1 = d.Fx("hr.flac", "song.flac");
+        await lib.Import([f1], a => { a(); return Task.CompletedTask; });
+        var track = lib.Tracks[0];
+
+        using var dlna = new DlnaServer(lib);
+        dlna.Start("Test Media Server", 0);
+        Assert.True(dlna.Running);
+        Assert.True(dlna.Port > 0);
+
+        using var http = new HttpClient();
+        var baseUrl = $"http://127.0.0.1:{dlna.Port}";
+        var desc = await http.GetStringAsync($"{baseUrl}/description.xml");
+        Assert.Contains("Test Media Server", desc);
+        Assert.Contains("ContentDirectory:1", desc);
+
+        var soapReq = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/control/ContentDirectory")
+        {
+            Content = new StringContent("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><u:Browse xmlns:u=\"urn:schemas-upnp-org:service:ContentDirectory:1\"><ObjectID>songs</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><StartingIndex>0</StartingIndex><RequestedCount>10</RequestedCount></u:Browse></s:Body></s:Envelope>", System.Text.Encoding.UTF8, "text/xml")
+        };
+        soapReq.Headers.Add("SOAPACTION", "\"urn:schemas-upnp-org:service:ContentDirectory:1#Browse\"");
+        var soapResp = await http.SendAsync(soapReq);
+        var soapXml = await soapResp.Content.ReadAsStringAsync();
+        Assert.Contains($"/media/{track.Id}", soapXml);
+
+        var rangeReq = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/media/{track.Id}");
+        rangeReq.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 63);
+        var rangeResp = await http.SendAsync(rangeReq);
+        Assert.Equal(System.Net.HttpStatusCode.PartialContent, rangeResp.StatusCode);
+        var chunk = await rangeResp.Content.ReadAsByteArrayAsync();
+        Assert.Equal(64, chunk.Length);
+        Assert.Equal("fLaC", System.Text.Encoding.ASCII.GetString(chunk, 0, 4));
+    }
 }

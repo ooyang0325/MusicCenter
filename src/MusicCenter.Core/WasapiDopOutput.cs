@@ -45,6 +45,7 @@ internal sealed class WasapiDopOutput : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBufSize(IntPtr t, out uint frames);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPadding(IntPtr t, out uint frames);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPeriod(IntPtr t, out long defPer, out long minPer);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetMixFormat(IntPtr t, out IntPtr fmt);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DVoidCall(IntPtr t);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetService(IntPtr t, ref Guid iid, out IntPtr ppv);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBuffer(IntPtr t, uint frames, out IntPtr data);
@@ -159,6 +160,70 @@ internal sealed class WasapiDopOutput : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return false;
         return SupportsAutoDopWin(deviceName);
+    }
+
+    public static (int SampleRate, int BitsPerSample)? QuerySharedMixFormat(string? deviceName)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        return QuerySharedMixFormatWin(deviceName);
+    }
+
+    [SupportedOSPlatform("windows")]
+    static (int SampleRate, int BitsPerSample)? QuerySharedMixFormatWin(string? deviceName)
+    {
+        try
+        {
+            CoInitializeEx(IntPtr.Zero, 0);
+            if (CoCreateInstance(ref CLSID_MMDeviceEnumerator, IntPtr.Zero, 1, ref IID_IMMDeviceEnumerator, out IntPtr enumPtr) < 0 || enumPtr == IntPtr.Zero)
+                return null;
+            IntPtr devPtr = IntPtr.Zero, clientPtr = IntPtr.Zero, fmtPtr = IntPtr.Zero;
+            try
+            {
+                if (string.IsNullOrEmpty(deviceName))
+                {
+                    if (V<DGetDefaultEndpoint>(enumPtr, 4)(enumPtr, 0, 0, out devPtr) < 0 || devPtr == IntPtr.Zero) return null;
+                }
+                else
+                {
+                    V<DEnumEndpoints>(enumPtr, 3)(enumPtr, 0, 1, out IntPtr colPtr);
+                    if (colPtr != IntPtr.Zero)
+                    {
+                        try
+                        {
+                            V<DGetCount>(colPtr, 3)(colPtr, out uint cnt);
+                            for (uint i = 0; i < cnt; i++)
+                            {
+                                if (V<DItem>(colPtr, 4)(colPtr, i, out IntPtr cand) < 0 || cand == IntPtr.Zero) continue;
+                                var friendly = FriendlyName(cand);
+                                if (string.Equals(friendly, deviceName, StringComparison.OrdinalIgnoreCase) ||
+                                    (friendly != null && friendly.Contains(deviceName, StringComparison.OrdinalIgnoreCase)))
+                                { devPtr = cand; break; }
+                                Marshal.Release(cand);
+                            }
+                        }
+                        finally { Marshal.Release(colPtr); }
+                    }
+                    if (devPtr == IntPtr.Zero) V<DGetDefaultEndpoint>(enumPtr, 4)(enumPtr, 0, 0, out devPtr);
+                    if (devPtr == IntPtr.Zero) return null;
+                }
+                if (V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 23, IntPtr.Zero, out clientPtr) < 0 || clientPtr == IntPtr.Zero)
+                    return null;
+                // IAudioClient::GetMixFormat is vtable slot 8
+                if (V<DGetMixFormat>(clientPtr, 8)(clientPtr, out fmtPtr) < 0 || fmtPtr == IntPtr.Zero)
+                    return null;
+                var wf = Marshal.PtrToStructure<WAVEFORMATEXTENSIBLE>(fmtPtr);
+                var bits = wf.wFormatTag == 0xFFFE && wf.wValidBitsPerSample > 0 ? wf.wValidBitsPerSample : wf.wBitsPerSample;
+                return ((int)wf.nSamplesPerSec, bits);
+            }
+            finally
+            {
+                if (fmtPtr != IntPtr.Zero) CoTaskMemFree(fmtPtr);
+                if (clientPtr != IntPtr.Zero) Marshal.Release(clientPtr);
+                if (devPtr != IntPtr.Zero) Marshal.Release(devPtr);
+                Marshal.Release(enumPtr);
+            }
+        }
+        catch { return null; }
     }
 
     [SupportedOSPlatform("windows")]

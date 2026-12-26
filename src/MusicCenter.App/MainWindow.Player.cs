@@ -113,6 +113,25 @@ public partial class MainWindow
     internal void ShowSignalPath(Control anchor)
     {
         if (Player.Current == null) return;
+        var host = new ContentControl();
+        void Rebuild()
+        {
+            if (Player.Current == null) return;
+            host.Content = BuildSignalPathContent();
+            UpdateSignalDot();
+        }
+        Rebuild();
+        var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => Rebuild();
+        var f = new Flyout { Content = host, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        Player.Changed += Rebuild;
+        f.Closed += (_, _) => { timer.Stop(); Player.Changed -= Rebuild; };
+        timer.Start();
+        f.ShowAt(anchor);
+    }
+
+    Control BuildSignalPathContent()
+    {
         var info = SignalPath.Build(Player, Lib.Settings);
         var qColor = SignalColor(info.Quality);
         var qBrush = new SolidColorBrush(qColor);
@@ -186,9 +205,7 @@ public partial class MainWindow
             timeline.Children.Add(row);
         }
 
-        var content = new StackPanel { Width = 360, Margin = new Thickness(4), Children = { header, sub, sep, timeline } };
-        var f = new Flyout { Content = content, Placement = PlacementMode.BottomEdgeAlignedLeft };
-        f.ShowAt(anchor);
+        return new StackPanel { Width = 360, Margin = new Thickness(4), Children = { header, sub, sep, timeline } };
     }
     IReadOnlyList<Track>? NextListAfter(Track? last)
     {

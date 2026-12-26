@@ -119,26 +119,31 @@ public static class SignalPath
 
         // 7. OS Mixer (when Shared or fell back to Shared)
         var exclusive = tel?.Exclusive ?? (player.OutputMode != AudioOutputMode.Shared);
+        var devName = tel is { DeviceName.Length: > 0 } ? tel.DeviceName : (player.Device ?? "System Default");
+        var srcRate = src?.Rate > 0 ? src.Rate : t.SampleRate;
+        var winMix = !exclusive && OperatingSystem.IsWindows() ? WasapiDopOutput.QuerySharedMixFormat(devName == "System Default" ? null : devName) : null;
         if (!exclusive)
         {
             var osMixer = OperatingSystem.IsWindows() ? "Windows WASAPI Shared Mixer"
                 : OperatingSystem.IsMacOS() ? "macOS CoreAudio Mixer"
                 : "Linux Audio Mixer (PipeWire / PulseAudio)";
-            stages.Add(new SignalStage(SignalStageKind.Mixer, "OS Mixer", $"{osMixer} (shared / system resampling)", SignalQuality.HighQuality));
+            var mixNote = winMix is { SampleRate: > 0 } wm
+                ? (wm.SampleRate != srcRate ? $"{osMixer} · Resampled {FmtRate(srcRate)} → {FmtRate(wm.SampleRate)}" : $"{osMixer} · {FmtRate(wm.SampleRate)}")
+                : $"{osMixer} (shared / system resampling)";
+            stages.Add(new SignalStage(SignalStageKind.Mixer, "OS Mixer", mixNote, SignalQuality.HighQuality));
             overall = Combine(overall, SignalQuality.HighQuality);
         }
 
         // 8. Output stage
-        var outRate = tel is { SampleRate: > 0 } ? tel.SampleRate : (src?.Rate > 0 ? src.Rate : t.SampleRate);
+        var outRate = winMix is { SampleRate: > 0 } wm2 ? wm2.SampleRate : (tel is { SampleRate: > 0 } ? tel.SampleRate : srcRate);
         var driver = tel?.Driver ?? (player.OutputMode switch
         {
             AudioOutputMode.Asio => "ASIO",
             AudioOutputMode.Exclusive => OperatingSystem.IsWindows() ? "WASAPI Exclusive" : OperatingSystem.IsMacOS() ? "CoreAudio Exclusive" : "ALSA Direct",
             _ => OperatingSystem.IsWindows() ? "WASAPI Shared" : OperatingSystem.IsMacOS() ? "CoreAudio Shared" : "ALSA / PipeWire"
         });
-        var devName = tel is { DeviceName.Length: > 0 } ? tel.DeviceName : (player.Device ?? "System Default");
         var fmtStr = tel is { Format.Length: > 0 } ? tel.Format : (src?.IsNativeDsd == true ? "1-bit DSD" : src?.IsDop == true ? "24-bit DoP" : "32-bit float");
-        var outDetail = $"{devName} · {fmtStr} / {FmtRate(outRate)}";
+        var outDetail = $"{devName} · {fmtStr} / {FmtRate(outRate)}" + (exclusive ? " (Direct)" : "");
         stages.Add(new SignalStage(SignalStageKind.Output, driver, outDetail, exclusive ? SignalQuality.Lossless : SignalQuality.HighQuality));
 
         var summary = overall switch

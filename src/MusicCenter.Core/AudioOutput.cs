@@ -155,7 +155,8 @@ public sealed class DeviceOutput : IAudioOutput
                 _dev.MasterMixer.AddComponent(_feed);
                 _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
                 var osDrv = OperatingSystem.IsWindows() ? "WASAPI" : OperatingSystem.IsMacOS() ? "CoreAudio" : "ALSA";
-                Telemetry = new($"{osDrv} {(_mode == AudioOutputMode.Exclusive ? "Exclusive" : "Shared")}", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), rate, _mode == AudioOutputMode.Exclusive);
+                var actualRate = _dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate;
+                Telemetry = new($"{osDrv} {(_mode == AudioOutputMode.Exclusive ? "Exclusive" : "Shared")}", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), actualRate, _mode == AudioOutputMode.Exclusive);
                 return;
             }
             catch (Exception e) { lastErr = e; _dev?.Dispose(); _dev = null; _feed = null; }
@@ -185,7 +186,8 @@ public sealed class DeviceOutput : IAudioOutput
                     _dev.MasterMixer.AddComponent(_feed);
                     _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
                     var osDrv = OperatingSystem.IsWindows() ? "WASAPI" : OperatingSystem.IsMacOS() ? "CoreAudio" : "ALSA";
-                    Telemetry = new($"{osDrv} Shared (Fallback)", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), rate, false);
+                    var actualRate = _dev.Format.SampleRate > 0 ? _dev.Format.SampleRate : rate;
+                    Telemetry = new($"{osDrv} Shared (Fallback)", info?.Name ?? device ?? "Default Audio Device", FormatLabel(sf, wantDop), actualRate, false);
                     return;
                 }
                 catch (Exception e) { lastErr = e; _dev?.Dispose(); _dev = null; _feed = null; }

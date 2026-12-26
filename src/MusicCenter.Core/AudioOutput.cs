@@ -13,6 +13,7 @@ public interface IAudioOutput : IDisposable
 {
     AudioOutputMode Mode { get => AudioOutputMode.Shared; set { } }
     DsdMode DsdMode { get => DsdMode.Auto; set { } }
+    bool SupportsAutoDop(string? device) => true;
     IReadOnlyList<(string Name, bool Default)> Devices();
     /// <summary>Open the device for this rate if it is not already open.</summary>
     void Open(string? device, int rate, Pipeline source);
@@ -49,6 +50,15 @@ public sealed class DeviceOutput : IAudioOutput
         }
         return new MiniAudioEngine();
     }
+
+    public bool SupportsAutoDop(string? device) => _mode switch
+    {
+        AudioOutputMode.Asio => true,
+        AudioOutputMode.Exclusive when OperatingSystem.IsWindows() => WasapiDopOutput.SupportsAutoDop(device),
+        AudioOutputMode.Exclusive when OperatingSystem.IsMacOS() => CoreAudioDopOutput.SupportsAutoDop(device),
+        AudioOutputMode.Exclusive when OperatingSystem.IsLinux() => AlsaDsdOutput.SupportsAutoDop(device),
+        _ => false,
+    };
 
     public IReadOnlyList<(string Name, bool Default)> Devices()
     {

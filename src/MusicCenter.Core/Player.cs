@@ -76,7 +76,7 @@ public sealed class Player : IDisposable
                 {
                     DsdMode.Native => [DsdTransport.Native],
                     DsdMode.Dop => [DsdTransport.Dop],
-                    _ => [DsdTransport.Native, DsdTransport.Dop, DsdTransport.Pcm],
+                    _ => _out.SupportsAutoDop(Device) ? [DsdTransport.Native, DsdTransport.Dop, DsdTransport.Pcm] : [DsdTransport.Native, DsdTransport.Pcm],
                 }
                 : [DsdTransport.Pcm];
 

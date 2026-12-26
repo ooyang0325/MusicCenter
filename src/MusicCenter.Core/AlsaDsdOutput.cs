@@ -35,6 +35,31 @@ internal sealed class AlsaDsdOutput : IDisposable
     Thread? _thread;
     volatile bool _running, _stop;
 
+    public static bool SupportsAutoDop(string? deviceName)
+    {
+        if (!OperatingSystem.IsLinux()) return false;
+        try
+        {
+            if (deviceName != null && (deviceName.Contains("Built-in", StringComparison.OrdinalIgnoreCase)
+                || deviceName.Contains("HDMI", StringComparison.OrdinalIgnoreCase)
+                || deviceName.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase)
+                || deviceName.Contains("HDA", StringComparison.OrdinalIgnoreCase)))
+                return false;
+            if (!Directory.Exists("/proc/asound")) return false;
+            foreach (var dir in Directory.EnumerateDirectories("/proc/asound", "card*"))
+            {
+                if (!File.Exists(Path.Combine(dir, "usbid"))) continue;
+                if (string.IsNullOrEmpty(deviceName)) return true;
+                var idFile = Path.Combine(dir, "id");
+                var cardId = File.Exists(idFile) ? File.ReadAllText(idFile).Trim() : "";
+                if (deviceName.Contains("USB", StringComparison.OrdinalIgnoreCase) || (cardId != "" && deviceName.Contains(cardId, StringComparison.OrdinalIgnoreCase)))
+                    return true;
+            }
+            return false;
+        }
+        catch { return false; }
+    }
+
     public void Open(string? deviceName, int dsdRate, Pipeline source)
     {
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("ALSA Native DSD is only supported on Linux.");

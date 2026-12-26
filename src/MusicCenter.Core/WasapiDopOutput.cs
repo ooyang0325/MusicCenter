@@ -19,6 +19,7 @@ internal sealed class WasapiDopOutput : IDisposable
     static Guid IID_IAudioRenderClient = new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
     static Guid KSDATAFORMAT_SUBTYPE_PCM = new("00000001-0000-0010-8000-00aa00389b71");
     static PROPERTYKEY PKEY_Device_FriendlyName = new() { fmtid = new("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+    static PROPERTYKEY PKEY_Device_EnumeratorName = new() { fmtid = new("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 24 };
 
     [StructLayout(LayoutKind.Sequential)] struct PROPERTYKEY { public Guid fmtid; public uint pid; }
     [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort vt, r1, r2, r3; public IntPtr p1, p2; }
@@ -154,12 +155,66 @@ internal sealed class WasapiDopOutput : IDisposable
         if (hr < 0 || _render == IntPtr.Zero) { Close(); throw new InvalidOperationException($"IAudioRenderClient failed (0x{hr:X8})."); }
     }
 
-    static string? FriendlyName(IntPtr devPtr)
+    public static bool SupportsAutoDop(string? deviceName)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        return SupportsAutoDopWin(deviceName);
+    }
+
+    [SupportedOSPlatform("windows")]
+    static bool SupportsAutoDopWin(string? deviceName)
+    {
+        CoInitializeEx(IntPtr.Zero, 0);
+        if (CoCreateInstance(ref CLSID_MMDeviceEnumerator, IntPtr.Zero, 1, ref IID_IMMDeviceEnumerator, out IntPtr enumPtr) < 0 || enumPtr == IntPtr.Zero)
+            return false;
+        IntPtr devPtr = IntPtr.Zero;
+        try
+        {
+            if (string.IsNullOrEmpty(deviceName))
+            {
+                if (V<DGetDefaultEndpoint>(enumPtr, 4)(enumPtr, 0, 0, out devPtr) < 0 || devPtr == IntPtr.Zero) return false;
+            }
+            else
+            {
+                V<DEnumEndpoints>(enumPtr, 3)(enumPtr, 0, 1, out IntPtr colPtr);
+                if (colPtr != IntPtr.Zero)
+                {
+                    try
+                    {
+                        V<DGetCount>(colPtr, 3)(colPtr, out uint cnt);
+                        for (uint i = 0; i < cnt; i++)
+                        {
+                            V<DItem>(colPtr, 4)(colPtr, i, out IntPtr cand);
+                            if (cand == IntPtr.Zero) continue;
+                            if (FriendlyName(cand) == deviceName) { devPtr = cand; break; }
+                            Marshal.Release(cand);
+                        }
+                    }
+                    finally { Marshal.Release(colPtr); }
+                }
+                if (devPtr == IntPtr.Zero) return false;
+            }
+            var bus = ReadStringProp(devPtr, ref PKEY_Device_EnumeratorName);
+            return string.Equals(bus, "USB", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(bus, "1394", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(bus, "THUNDERBOLT", StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+        finally
+        {
+            if (devPtr != IntPtr.Zero) Marshal.Release(devPtr);
+            Marshal.Release(enumPtr);
+        }
+    }
+
+    static string? FriendlyName(IntPtr devPtr) => ReadStringProp(devPtr, ref PKEY_Device_FriendlyName);
+
+    static string? ReadStringProp(IntPtr devPtr, ref PROPERTYKEY key)
     {
         if (V<DOpenPropStore>(devPtr, 4)(devPtr, 0, out IntPtr ps) < 0 || ps == IntPtr.Zero) return null;
         try
         {
-            if (V<DPropGetValue>(ps, 5)(ps, ref PKEY_Device_FriendlyName, out var pv) < 0) return null;
+            if (V<DPropGetValue>(ps, 5)(ps, ref key, out var pv) < 0) return null;
             try { return pv.vt == 31 ? Marshal.PtrToStringUni(pv.p1) : null; }
             finally { PropVariantClear(ref pv); }
         }

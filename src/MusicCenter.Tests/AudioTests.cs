@@ -46,7 +46,7 @@ public class AudioTests
         var r = o.Pull(n * 4);
         Assert.Equal(n * 4 - 960, r.Count);
         for (var i = 0; i < r.Count; i++) Assert.Equal(F(i / 2 + 480), (int)Math.Round(r[i] * 32768));
-        Assert.True(Temp.Until(() => changed == 1)); Assert.True(Temp.Until(() => !p.Playing));
+        Assert.True(Temp.Until(() => changed == 1)); Assert.True(Temp.Until(() => { o.Pull(2, 5); return !p.Playing; }));
     }
 
     [Fact]

@@ -20,6 +20,12 @@ internal sealed class CoreAudioDopOutput : IDisposable
     const uint PropDefaultOutputDevice = 0x644F7574;      // 'dOut'
     const uint PropObjectName = 0x6C6E616D;               // 'lnam'
     const uint PropNominalSampleRate = 0x6E737274;        // 'nsrt'
+    const uint PropTransportType = 0x7472616E;          // 'tran'
+    const uint TransportBuiltIn = 0x626C746E;           // 'bltn'
+    const uint TransportBluetooth = 0x626C7565;         // 'blue'
+    const uint TransportBluetoothLE = 0x626C6561;       // 'blea'
+    const uint TransportAirPlay = 0x61697270;           // 'airp'
+    const uint TransportVirtual = 0x76697274;           // 'virt'
     const uint PropHogMode = 0x6F696E6B;                  // 'oink'
     const uint PropStreams = 0x73746D23;                  // 'stm#'
     const uint PropPhysicalFormat = 0x70667420;           // 'pft '
@@ -137,6 +143,20 @@ internal sealed class CoreAudioDopOutput : IDisposable
     byte _silenceMarker = 0x05;
     int[] _scratch = [];
     volatile bool _running;
+
+    public static bool SupportsAutoDop(string? deviceName)
+    {
+        if (!OperatingSystem.IsMacOS()) return false;
+        try
+        {
+            uint devId = FindDevice(deviceName);
+            if (devId == 0) return false;
+            if (!GetProperty(devId, PropTransportType, ScopeGlobal, out uint transport))
+                return false;
+            return transport is not (TransportBuiltIn or TransportBluetooth or TransportBluetoothLE or TransportAirPlay or TransportVirtual);
+        }
+        catch { return false; }
+    }
 
     public void Open(string? deviceName, int rate, Pipeline source)
     {

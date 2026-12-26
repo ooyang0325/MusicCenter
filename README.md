@@ -3,19 +3,35 @@
 使用 C# / .NET 10 與 Avalonia 12（Skia 繪圖）打造的跨平台原生音樂播放器與管理程式，音訊底層結合 miniaudio、FFmpeg 與各平台原生獨佔驅動（WASAPI / ASIO / CoreAudio / ALSA），無 Electron、無 WebView。  
 本專案與 Sony 無關，原始碼中不含任何 Sony 專有程式、金鑰或素材。
 
-## 主要功能
+![Music Center UI](docs/screenshot.png)
 
-- **音樂庫管理**：專輯／演出者／播放清單檢視、即時搜尋、星級評價、標籤與封面編輯、資料夾監看、音樂庫 ZIP 備份與還原、曲目時間點分割（FLAC / WAV）。
-- **播放與音質處理**：
-  - 無縫播放（Gapless）、10 段等化器（EQ）、Dynamic Normalizer（動態音量平衡）、交叉淡入淡出（Crossfade）。
-  - **DSEE Ultimate**：純 C# 潔淨室實作（SRDN 動態範圍修復 + DSX v2 高頻／超高頻合成），支援即時播放升頻與轉檔輸出（48 / 96 / 192 kHz）。
-- **全平台獨佔輸出與 DSD 直連 / DoP**：
-  - 獨佔模式下依曲目自動切換輸出位元深度（16 / 24 / 32-bit）與取樣率，開啟 DSEE Ultimate 時自動提升輸出規格；不支援獨佔的裝置自動回退至標準混音模式。
-  - **Windows**：原生 **ASIO**（支援 Native DSD 直連與純整數 DoP）與 **WASAPI 獨佔模式**（純整數 DoP）。
+## 功能介紹
+
+### 1. 原生桌面介面與設計
+- **跨平台原生體驗**：支援 Windows、macOS（Apple Silicon / Intel）與 Linux（x64 / ARM64），提供繁體中文、English、日本語三語介面，並隨系統自動切換深色／淺色主題。
+- **細節視覺**：採用漸進曲率（G2 Squircle）圓角、動態 Hi-Res 金色徽章、播放列即時顯示 `DSD Native` / `DoP` 輸出狀態，支援拖放匯入與鍵盤快捷鍵操作。
+
+### 2. 音樂庫管理與工具
+- **多維度瀏覽**：歌曲、專輯、演出者、新增加的、經常播放、最近播放的、自訂播放清單（`.m3u` / `.m3u8` 匯入與匯出）。
+- **搜尋與編輯**：支援跨欄位即時搜尋（忽略全半形、大小寫與假名差異）、星級評價、批次編輯 ID3/FLAC/MP4 標籤與封面快取。
+- **進階管理**：背景資料夾監看、音樂庫一鍵 ZIP 備份與還原、曲目時間點無損分割（FLAC / WAV）、Windows 原版資料庫匯入與音訊 CD 擷取。
+
+### 3. 高解析音訊引擎、獨佔輸出與 DSD
+- **動態位元深度與取樣率**：獨佔模式下自動依據目前曲目切換硬體輸出位元深度（16 / 24 / 32-bit）與取樣率；不支援獨佔的裝置自動回退至標準混音模式。
+- **全平台 Native DSD / DoP**：
+  - **Windows**：原生 **ASIO**（支援 Native DSD 直連與純整數 DoP）與 **WASAPI 獨佔模式**（純整數 DoP，繞過系統 Float32 混音器）。
   - **macOS**：**CoreAudio 獨佔模式**（原生 Hog Mode + Integer Mode DoP，自動切換 DAC 實體格式與取樣率）。
   - **Linux**：**ALSA Direct 獨佔模式**（原生 `DSD_U32_LE/BE` DSD 直連與 DoP）。
-- **Walkman 與裝置同步**：分批串流讀取與裝置曲目快取、格式轉換（內建 FLAC / WAV / MP3 編碼；AAC 透過 macOS `afconvert` 或系統 `ffmpeg`）、播放清單同步。
-- **曲目辨識與 12 TONE ANALYSIS**：支援 MusicBrainz / AcoustID / Gracenote Web API，並實作 SMFMF 12 TONE 分析與標籤讀寫（可於「設定 → 曲目資訊」指定使用者自己的 `MMLib11.dll`）。
+- **播放效果**：無縫播放（Gapless）、10 段等化器（含自訂預設）、Dynamic Normalizer（即時 RMS 音量平衡）、可調式交叉淡入淡出（Crossfade）。
+
+### 4. DSEE Ultimate（純 C# 潔淨室實作）
+- **雙階段修復**：結合 STFT 域 SRDN DenseNet 動態範圍修復與 DSX v2 高頻／超高頻合成，同時支援**即時播放升頻**與**轉檔輸出**（48 / 96 / 192 kHz）。
+- **無接縫串流**：內建 32-tap Kaiser-sinc 重採樣與重疊交叉淡化，確保長時間即時升頻播放平順無雜音，開啟時亦自動提升獨佔裝置的輸出取樣率。
+
+### 5. Walkman 傳輸、曲目辨識與 12 TONE
+- **Walkman / 外接裝置**：支援以磁碟（MSC）掛載的 Walkman 與資料夾裝置，採用**分批串流掃描 + 持久化快取**即時顯示曲目；支援依格式／位元率自動轉檔傳輸（內建 FLAC / WAV / MP3 編碼，AAC 透過 macOS `afconvert` 或系統 `ffmpeg`）。
+- **曲目辨識**：整合 MusicBrainz、AcoustID 音訊指紋與 Gracenote Web API，可批次補齊曲目資訊與專輯封面。
+- **12 TONE ANALYSIS**：支援 SMFMF 12 TONE 分析與標籤讀寫（可於「設定 → 曲目資訊」指定使用者自己的 `MMLib11.dll`）。
 
 ## 尚未支援的功能
 

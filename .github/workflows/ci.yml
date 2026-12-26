@@ -122,11 +122,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            for old in $(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name'); do
-              gh release delete-asset "$GITHUB_REF_NAME" "$old" --yes || true
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for old in $(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+              gh release delete-asset "$GITHUB_REF_NAME" "$old" -R "$GITHUB_REPOSITORY" --yes || true
             done
-            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+            gh release upload "$GITHUB_REF_NAME" artifacts/* -R "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" artifacts/* --generate-notes
+            gh release create "$GITHUB_REF_NAME" artifacts/* -R "$GITHUB_REPOSITORY" --generate-notes
           fi

@@ -48,6 +48,40 @@
         </ListBox>
       </DockPanel>
     </Border>
+    <!-- right-side Walkman transfer panel -->
+    <Border Name="TransferPanel" DockPanel.Dock="Right" Width="328" Classes="dock-right" IsVisible="False">
+      <Grid ColumnDefinitions="92,*">
+        <!-- Transfer arrow strip -->
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" Background="{DynamicResource Bg}">
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="6,0">
+            <Button Name="BTransferGo" Classes="transfer-go" HorizontalAlignment="Center" ToolTip.Tip="{a:T transfer}" AutomationProperties.Name="{a:T transfer}">
+              <PathIcon Data="{StaticResource IArrowRight}" Width="24" Height="24" />
+            </Button>
+            <TextBlock Name="TransferCount" Classes="sec" FontSize="{DynamicResource FsSm}" TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock Name="TransferSize" Classes="sec" FontSize="{DynamicResource FsSm}" TextAlignment="Center" FontFeatures="tnum" />
+          </StackPanel>
+        </Border>
+        <!-- Device info & management -->
+        <DockPanel Grid.Column="1" Margin="16,14,16,18">
+          <Button Name="BTransferClose" DockPanel.Dock="Top" Classes="icon" HorizontalAlignment="Right" Width="30" Height="30" ToolTip.Tip="{a:T close}" AutomationProperties.Name="{a:T close}">
+            <PathIcon Data="{StaticResource IClose}" Width="14" Height="14" />
+          </Button>
+          <Button Name="BTransferSettings" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Background="Transparent" Padding="8,6">
+            <TextBlock Text="{a:T transfersettings}" Classes="sec" FontSize="{DynamicResource FsSm}" TextDecorations="Underline" />
+          </Button>
+          <StackPanel VerticalAlignment="Center" Spacing="14" Margin="0,0,0,12">
+            <TextBlock Name="TransferDevName" FontSize="{DynamicResource FsSub}" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <PathIcon Data="{StaticResource IDevice}" Width="56" Height="56" Foreground="{DynamicResource Fg}" HorizontalAlignment="Center" />
+            <ComboBox Name="TransferStorage" HorizontalAlignment="Stretch" />
+            <StackPanel Spacing="6">
+              <ProgressBar Name="TransferCapBar" Minimum="0" Maximum="100" Height="6" MinWidth="0" Foreground="{DynamicResource Accent}" />
+              <TextBlock Name="TransferFreeText" Classes="sec" FontSize="{DynamicResource FsSm}" TextAlignment="Center" />
+            </StackPanel>
+            <Button Name="BManageDevice" Classes="accent" Content="{a:T managedevice}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,8" />
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </Border>
     <!-- content -->
     <Panel>
       <DockPanel Name="ContentPane" RenderTransform="translateY(0px)">

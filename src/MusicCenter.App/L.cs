@@ -146,6 +146,10 @@ public static class L
         ["dlnaport"] = ["連接埠", "Port", "ポート"],
         ["dlnarunning"] = ["執行中：{0}", "Running: {0}", "稼働中：{0}"],
         ["dlnastopped"] = ["未啟用", "Stopped", "停止中"],
+        ["nottransferred"] = ["未傳輸", "Not Transferred", "未転送"],
+        ["managedevice"] = ["管理裝置中的歌曲", "Manage songs in device", "機器内の曲を管理"],
+        ["transfersettings"] = ["裝置傳輸設定", "Device transfer settings", "機器への転送設定"],
+        ["freespace"] = ["剩餘空間 {0}", "Free space {0}", "空き容量 {0}"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

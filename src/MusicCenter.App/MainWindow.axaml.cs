@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     internal readonly Library Lib; internal readonly Player Player; internal readonly SongColumnsModel SongCols = new(); internal readonly DlnaServer Dlna;
     readonly ObservableCollection<NavItem> _nav = []; readonly Stack<Page> _back = [];
     Page _page = new("songs"); ObservableCollection<TrackRow> _rows = []; ObservableCollection<object> _listItems = []; string? _sort; bool _desc; NavItem? _navSel; string? _headArtist;
-    readonly List<Device> _devices = []; readonly List<string> _manual = []; readonly Dictionary<string, List<Track>> _deviceTracks = [];
+    readonly List<Device> _devices = []; readonly List<string> _manual = []; readonly Dictionary<string, List<Track>> _deviceTracks = []; Device? _transferDev; bool _storageLock;
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) }, _save = new() { Interval = TimeSpan.FromSeconds(4) }, _devTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     readonly FolderWatch _watch; List<Tile> _tiles = []; double _tileWidth;
 
@@ -35,7 +35,19 @@ public partial class MainWindow : Window
         Nav.ItemsSource = _nav; Nav.ContainerPrepared += (_, e) => { var h = _nav.ElementAtOrDefault(e.Index) is { IsHeader: true }; e.Container.IsEnabled = !h; e.Container.Opacity = 1; };
         Nav.SelectionChanged += (_, _) => OnNav(); Nav.ContextRequested += OnNavMenu;
         Tracks.DoubleTapped += (_, e) => { if (RowOf(e.Source) is { } r) PlayRow(r); };
+        Tracks.SelectionChanged += (_, _) => UpdateTransferSelection();
         Tracks.ContextRequested += OnTrackMenu; Tracks.KeyDown += OnTrackKey;
+        BTransferClose.Click += (_, _) => CloseTransferPanel();
+        BTransferGo.Click += (_, _) => { if (_transferDev is { } d && TransferSelection() is { Count: > 0 } sel) _ = Transfer(d, sel, _page.Kind == "playlist" ? HeadTitle.Text : null); };
+        BManageDevice.Click += (_, _) => { if (_transferDev is { } d) { CloseTransferPanel(); Go(new("device", d.Root)); } };
+        BTransferSettings.Click += (_, _) => _ = Dialogs.Settings(this);
+        TransferStorage.SelectionChanged += (_, _) =>
+        {
+            if (_storageLock || TransferStorage.SelectedIndex < 0 || TransferStorage.SelectedIndex >= _devices.Count) return;
+            _transferDev = _devices[TransferStorage.SelectedIndex];
+            UpdateTransferDeviceUi();
+            if (_page.Kind == "nottransferred") Show(_page, true);
+        };
         SongCols.Load(Lib.Settings); Heads.DataContext = SongCols;
         Heads.ContextRequested += OnHeadMenu;
         foreach (var b in HeadButtons()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
@@ -51,6 +63,7 @@ public partial class MainWindow : Window
         HeadSub.PointerPressed += (_, _) => { if (_headArtist != null) Go(new("artist", _headArtist)); };
         BViewGrid.Click += (_, _) => SetListView(false);
         BViewList.Click += (_, _) => SetListView(true);
+        AlbumList.SelectionChanged += (_, _) => UpdateTransferSelection();
         AlbumList.DoubleTapped += (_, e) =>
         {
             var dc = (e.Source as Control)?.DataContext;
@@ -126,7 +139,9 @@ public partial class MainWindow : Window
         var l = new List<NavItem> { H("manage") };
         foreach (var d in _devices) l.Add(new() { Key = "device", Text = d.Name, Icon = Geo("IDevice"), Data = d.Root });
         l.Add(new() { Key = "!pickdevice", Text = L.T("nodevice"), Icon = Geo("IPlus") });
-        l.AddRange([H("library"), I("new", "IPlus"), I("songs", "INote"), I("albums", "IDisc"), I("artists", "IPerson"), I("frequent", "IStar"), I("recent", "IClock"), H("playlists")]);
+        l.AddRange([H("library"), I("new", "IPlus")]);
+        if (_devices.Count > 0) l.Add(I("nottransferred", "IDevice"));
+        l.AddRange([I("songs", "INote"), I("albums", "IDisc"), I("artists", "IPerson"), I("frequent", "IStar"), I("recent", "IClock"), H("playlists")]);
         foreach (var p in Lib.Playlists) l.Add(new() { Key = "playlist", Text = p.Title, Icon = Geo("IList"), Data = p.Id });
         l.Add(new() { Key = "!newplaylist", Text = L.T("newplaylist"), Icon = Geo("IPlus") });
         l.AddRange([H("import"), new() { Key = "!importfolder", Text = L.T("importfolder"), Icon = Geo("IPlus") }]);
@@ -148,6 +163,13 @@ public partial class MainWindow : Window
         {
             _navLock = true; Nav.SelectedItem = _navSel; _navLock = false;
             switch (n.Key) { case "!pickdevice": PickDevice(); break; case "!newplaylist": NewPlaylist([]); break; case "!importfolder": ImportFolder(); break; case "!importcd": ImportCd(); break; }
+            return;
+        }
+        if (n.Key == "device" && n.Data is string devRoot && _devices.FirstOrDefault(d => d.Root == devRoot) is { } dev)
+        {
+            _navLock = true; Nav.SelectedItem = _navSel; _navLock = false;
+            if (TransferPanel.IsVisible && _transferDev?.Root == dev.Root) CloseTransferPanel();
+            else OpenTransferPanel(dev);
             return;
         }
         if (!string.IsNullOrEmpty(Search.Text)) Search.Text = "";
@@ -179,6 +201,11 @@ public partial class MainWindow : Window
         {
             case "songs": tracks = Lib.Tracks.OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.T("songs"); break;
             case "new": tracks = Lib.Tracks.Where(t => t.Added > DateTime.UtcNow.AddDays(-30)).OrderByDescending(t => t.Added).ThenBy(t => t.Album).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ToList(); title = L.T("new"); break;
+            case "nottransferred":
+                var td = _transferDev ?? _devices.FirstOrDefault();
+                var tf = FormatOf(Lib.Settings.TransferFormat).F;
+                tracks = td == null ? [] : Lib.Tracks.Where(t => !td.HasTrack(t, tf)).OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList();
+                title = L.T("nottransferred"); sub = td?.Name ?? ""; break;
             case "frequent": tracks = Lib.Tracks.Where(t => t.PlayCount > 0).OrderByDescending(t => t.PlayCount).ThenByDescending(t => t.LastPlayed).Take(100).ToList(); title = L.T("frequent"); break;
             case "recent": tracks = Lib.Tracks.Where(t => t.LastPlayed != null).OrderByDescending(t => t.LastPlayed).Take(100).ToList(); title = L.T("recent"); break;
             case "search": var w = p.Arg.Split(' ', StringSplitOptions.RemoveEmptyEntries); tracks = Lib.Tracks.Where(t => Library.Matches(t, w)).OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.F("results", p.Arg); break;
@@ -258,6 +285,7 @@ public partial class MainWindow : Window
         var empty = tiles ? _tiles.Count == 0 : albumList ? _listItems.Count == 0 : _rows.Count == 0;
         Empty.IsVisible = empty; if (empty) { TrackPane.IsVisible = false; AlbumList.IsVisible = false; }
         BPlayAll.IsVisible = BShuffleAll.IsVisible = !empty; EmptyText.Text = Lib.Tracks.Count == 0 && p.Kind != "device" ? L.T("empty") : L.T("emptylist"); BEmptyImport.IsVisible = Lib.Tracks.Count == 0 && p.Kind != "device";
+        UpdateTransferSelection();
         if (animate)
         {
             ContentPane.Opacity = 0.0;
@@ -285,6 +313,7 @@ public partial class MainWindow : Window
     {
         if ((s as Control)?.DataContext is not Tile t) return;
         foreach (var x in _laidOutTiles) x.IsSelected = x == t;
+        UpdateTransferSelection();
     }
     void OnTileDoubleTapped(object? s, TappedEventArgs e) { if ((s as Control)?.DataContext is Tile t) Go(t.Target); }
     void OnTilePlay(object? s, RoutedEventArgs e)
@@ -374,7 +403,11 @@ public partial class MainWindow : Window
                 _deviceTracks.Remove(gone.Root);
                 if (_deviceCts.Remove(gone.Root, out var gcts)) { gcts.Cancel(); gcts.Dispose(); }
             }
-            _devices.Clear(); _devices.AddRange(found); BuildNav(); if (_page.Kind == "device" && found.All(f => f.Root != _page.Arg)) Leave("songs");
+            _devices.Clear(); _devices.AddRange(found); BuildNav();
+            if (_transferDev != null && _devices.All(d => d.Root != _transferDev.Root)) { _transferDev = _devices.FirstOrDefault(); if (_transferDev == null) CloseTransferPanel(); else UpdateTransferDeviceUi(); }
+            else if (TransferPanel.IsVisible) UpdateTransferDeviceUi();
+            if (_page.Kind == "device" && found.All(f => f.Root != _page.Arg)) Leave("songs");
+            if (_page.Kind == "nottransferred" && _devices.Count == 0) Leave("songs");
         }
         finally { _polling = false; }
     }
@@ -414,6 +447,58 @@ public partial class MainWindow : Window
         if (_page == new Page("device", d.Root)) Show(_page, false);
     }
     async void PickDevice() { var f = await StorageProvider.OpenFolderPickerAsync(new()); if (f.FirstOrDefault()?.TryGetLocalPath() is { } p) AddDevice(p); }
-    internal void AddDevice(string p) { if (!_manual.Contains(p)) _manual.Add(p); if (_devices.All(d => d.Root != p)) _devices.Add(Device.Manual(p)); BuildNav(); Go(new("device", p)); }
+    internal void AddDevice(string p) { if (!_manual.Contains(p)) _manual.Add(p); if (_devices.All(d => d.Root != p)) _devices.Add(Device.Manual(p)); BuildNav(); OpenTransferPanel(_devices.First(d => d.Root == p)); }
     Device? CurrentDevice => _page.Kind == "device" ? _devices.FirstOrDefault(d => d.Root == _page.Arg) : null;
+
+    // ---- right-side Walkman transfer panel ----
+    void OpenTransferPanel(Device d)
+    {
+        _transferDev = d;
+        TransferPanel.IsVisible = true;
+        UpdateTransferDeviceUi();
+        UpdateTransferSelection();
+    }
+    void CloseTransferPanel() { TransferPanel.IsVisible = false; }
+    internal void UpdateTransferDeviceUi()
+    {
+        if (!TransferPanel.IsVisible || _transferDev == null) return;
+        TransferDevName.Text = _transferDev.Name;
+        _storageLock = true;
+        TransferStorage.ItemsSource = _devices.Select(x => $"{x.Name} ({x.Root.TrimEnd('\\', '/')})").ToList();
+        TransferStorage.SelectedIndex = Math.Max(0, _devices.FindIndex(x => x.Root == _transferDev.Root));
+        _storageLock = false;
+        var total = Math.Max(1, _transferDev.Total);
+        var free = Math.Clamp(_transferDev.Free, 0, total);
+        TransferCapBar.Value = Math.Round((total - free) * 100.0 / total, 1);
+        TransferFreeText.Text = L.F("freespace", Fmt.Size(free));
+    }
+    IReadOnlyList<Track> TransferSelection()
+    {
+        if (_page.Kind == "device") return [];
+        if (Tracks.IsVisible)
+        {
+            var sel = Selected();
+            return sel.Count > 0 ? sel : _rows.Select(r => r.T).ToList();
+        }
+        if (Tiles.IsVisible)
+        {
+            var selTile = _laidOutTiles.FirstOrDefault(t => t.IsSelected);
+            return selTile != null ? selTile.Tracks : [];
+        }
+        if (AlbumList.IsVisible)
+        {
+            if (AlbumList.SelectedItem is AlbumRow ar) return ar.A.Tracks;
+            if (AlbumList.SelectedItem is ArtistRow art) return art.Ar.Tracks;
+            if (AlbumList.SelectedItem is SubTrackRow st) return [st.T];
+        }
+        return [];
+    }
+    void UpdateTransferSelection()
+    {
+        if (!TransferPanel.IsVisible) return;
+        var sel = TransferSelection();
+        TransferCount.Text = L.F("nsongs", sel.Count);
+        TransferSize.Text = sel.Count > 0 ? Fmt.Size(sel.Sum(t => t.Size)) : "0 KB";
+        BTransferGo.IsEnabled = _transferDev != null && sel.Count > 0;
+    }
 }

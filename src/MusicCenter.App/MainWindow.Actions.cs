@@ -232,7 +232,7 @@ public partial class MainWindow
     {
         var f = FormatOf(Lib.Settings.TransferFormat);
         try { var r = await Task.Run(() => d.Transfer(l, f.F, f.Rate, Lib.Covers, new Prog<(int, int, string)>(p => rep(p.Item1, p.Item2, L.F("transferring", Math.Min(p.Item1 + 1, p.Item2), p.Item2, p.Item3))), ct, playlist, Lib.Tone), ct); return L.F("transferred", r.Copied, r.Skipped, r.Failed.Count) + (r.Failed.Count > 0 ? $" — {r.Failed[0].Track.DisplayTitle}: {r.Failed[0].Error}" : ""); }
-        finally { _deviceTracks.Remove(d.Root); if (_page.Kind == "device") Show(_page, false); }
+        finally { _deviceTracks.Remove(d.Root); UpdateTransferDeviceUi(); if (_page.Kind is "device" or "nottransferred") Show(_page, false); }
     });
     async void FromDevice(List<Track> l)
     {

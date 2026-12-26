@@ -130,6 +130,15 @@ public sealed class Device
         return Path.Combine(album, no + AppPaths.Sanitize(t.DisplayTitle) + ext);
     }
 
+    /// <summary>Check whether this track is already present on the device for the configured transfer format.</summary>
+    public bool HasTrack(Track t, TargetFormat? format)
+    {
+        var f = format;
+        if (f != null && Path.GetExtension(t.Path).Equals(Converter.Extension(f.Value), StringComparison.OrdinalIgnoreCase) && !(t.IsHiRes && f is TargetFormat.Mp3 or TargetFormat.Aac)) f = null;
+        var ext = f == null ? Path.GetExtension(t.Path).ToLowerInvariant() : Converter.Extension(f.Value);
+        return File.Exists(DestinationFor(t, ext));
+    }
+
     public sealed record TransferResult(int Copied, int Skipped, List<(Track Track, string Error)> Failed);
 
     /// <summary>Copy tracks (converting if asked). A file that is already there and not older is skipped.</summary>

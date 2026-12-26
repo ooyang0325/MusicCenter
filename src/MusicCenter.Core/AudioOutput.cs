@@ -1,0 +1,227 @@
+using SoundFlow.Abstracts;
+using SoundFlow.Abstracts.Devices;
+using SoundFlow.Backends.MiniAudio;
+using SoundFlow.Backends.MiniAudio.Devices;
+using SoundFlow.Backends.MiniAudio.Enums;
+using SoundFlow.Enums;
+using SoundFlow.Structs;
+namespace MusicCenter.Core;
+
+public enum AudioOutputMode { Shared, Exclusive, Asio }
+
+public interface IAudioOutput : IDisposable
+{
+    AudioOutputMode Mode { get => AudioOutputMode.Shared; set { } }
+    DsdMode DsdMode { get => DsdMode.Auto; set { } }
+    IReadOnlyList<(string Name, bool Default)> Devices();
+    /// <summary>Open the device for this rate if it is not already open.</summary>
+    void Open(string? device, int rate, Pipeline source);
+    void Start(); void Pause();
+}
+
+public sealed class DeviceOutput : IAudioOutput
+{
+    MiniAudioEngine? _engine; AudioPlaybackDevice? _dev; Feed? _feed; AsioOutput? _asio; AlsaDsdOutput? _alsaDsd; WasapiDopOutput? _wasapiDop; CoreAudioDopOutput? _coreAudioDop;
+    string? _name; int _rate, _bitDepth; bool _running, _nativeDsd, _dop; AudioOutputMode _mode = AudioOutputMode.Shared; MiniAudioBackend? _backend;
+    public DsdMode DsdMode { get; set; } = DsdMode.Auto;
+
+    public AudioOutputMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value) return;
+            Close();
+            _mode = value;
+            var wantBackend = _mode == AudioOutputMode.Exclusive && OperatingSystem.IsLinux() ? MiniAudioBackend.Alsa : (MiniAudioBackend?)null;
+            if (wantBackend != _backend) { _engine?.Dispose(); _engine = null; _backend = wantBackend; }
+        }
+    }
+
+    MiniAudioEngine Engine => _engine ??= CreateEngine();
+
+    MiniAudioEngine CreateEngine()
+    {
+        if (_backend is { } b)
+        {
+            try { return new MiniAudioEngine([b]); }
+            catch { }
+        }
+        return new MiniAudioEngine();
+    }
+
+    public IReadOnlyList<(string Name, bool Default)> Devices()
+    {
+        if (_mode == AudioOutputMode.Asio) return AsioOutput.ListDrivers();
+        try { Engine.UpdateAudioDevicesInfo(); return Engine.PlaybackDevices.Select(d => (d.Name, d.IsDefault)).ToList(); }
+        catch { return []; }
+    }
+
+    public void Open(string? device, int rate, Pipeline source)
+    {
+        bool wantNativeDsd = source.Current?.IsNativeDsd == true;
+        bool wantDop = source.Current?.IsDop == true;
+        int wantBits = source.Current is { DseeActive: true } ? 24 : (source.Current?.BitDepth is > 0 and var b ? b : 24);
+        if ((_dev != null || _asio != null || _alsaDsd != null || _wasapiDop != null || _coreAudioDop != null) && _name == device && _rate == rate && _bitDepth == wantBits && _nativeDsd == wantNativeDsd && _dop == wantDop) return;
+        Close();
+        if (wantNativeDsd)
+        {
+            if (_mode == AudioOutputMode.Asio && OperatingSystem.IsWindows())
+            {
+                _asio = new AsioOutput();
+                _asio.Open(device, rate, source, nativeDsd: true);
+                _name = device; _rate = rate; _bitDepth = 1; _nativeDsd = true; _dop = false;
+                return;
+            }
+            if (_mode == AudioOutputMode.Exclusive && OperatingSystem.IsLinux())
+            {
+                _alsaDsd = new AlsaDsdOutput();
+                _alsaDsd.Open(device, rate, source);
+                _name = device; _rate = rate; _bitDepth = 1; _nativeDsd = true; _dop = false;
+                return;
+            }
+            throw new NotSupportedException("Native DSD requires Windows ASIO or Linux ALSA Exclusive mode.");
+        }
+        if (wantDop && _mode == AudioOutputMode.Shared)
+            throw new NotSupportedException("DoP requires Exclusive or ASIO output mode.");
+        if (wantDop && _mode == AudioOutputMode.Exclusive && OperatingSystem.IsWindows())
+        {
+            _wasapiDop = new WasapiDopOutput();
+            _wasapiDop.Open(device, rate, source);
+            _name = device; _rate = rate; _bitDepth = 24; _nativeDsd = false; _dop = true;
+            return;
+        }
+        if (wantDop && _mode == AudioOutputMode.Exclusive && OperatingSystem.IsMacOS())
+        {
+            _coreAudioDop = new CoreAudioDopOutput();
+            _coreAudioDop.Open(device, rate, source);
+            _name = device; _rate = rate; _bitDepth = 24; _nativeDsd = false; _dop = true;
+            return;
+        }
+        if (_mode == AudioOutputMode.Asio)
+        {
+            _asio = new AsioOutput();
+            _asio.Open(device, rate, source, nativeDsd: false, dop: wantDop);
+            _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
+            return;
+        }
+        Engine.UpdateAudioDevicesInfo();
+        DeviceInfo? info = null;
+        foreach (var d in Engine.PlaybackDevices) if (device == null ? d.IsDefault : d.Name == device) { info = d; break; }
+
+        var cfg = BuildConfig(_mode);
+        SampleFormat[] fmts = wantDop
+            ? [SampleFormat.S32, SampleFormat.S24]
+            : _mode == AudioOutputMode.Exclusive
+                ? wantBits switch
+                {
+                    <= 16 => [SampleFormat.S16, SampleFormat.S24, SampleFormat.S32, SampleFormat.F32],
+                    <= 24 => [SampleFormat.S24, SampleFormat.S32, SampleFormat.F32, SampleFormat.S16],
+                    _ => [SampleFormat.S32, SampleFormat.F32, SampleFormat.S24, SampleFormat.S16],
+                }
+                : [SampleFormat.F32];
+
+        Exception? lastErr = null;
+        foreach (var sf in fmts)
+        {
+            var fmt = new AudioFormat { Channels = 2, SampleRate = rate, Format = sf };
+            try
+            {
+                if (wantDop && source.Current != null && source.Current.DopIsS24 != (sf == SampleFormat.S24))
+                {
+                    source.Current.DopIsS24 = sf == SampleFormat.S24;
+                    source.Seek(source.Position);
+                }
+                _dev = Engine.InitializePlaybackDevice(info, fmt, cfg);
+                _dev.MasterMixer.Volume = 1.0f;
+                _feed = new Feed(Engine, fmt, source);
+                _dev.MasterMixer.AddComponent(_feed);
+                _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
+                return;
+            }
+            catch (Exception e) { lastErr = e; _dev?.Dispose(); _dev = null; _feed = null; }
+        }
+        // CoreAudio (macOS) and some Windows/Linux devices return ShareModeNotSupport for Exclusive;
+        // fall back to Shared (keeping CoreAudio AllowNominalSampleRateChange = true on macOS).
+        if (_mode == AudioOutputMode.Exclusive)
+        {
+            var sharedCfg = BuildConfig(AudioOutputMode.Shared);
+            if (OperatingSystem.IsMacOS()) sharedCfg.CoreAudio = new CoreAudioSettings { AllowNominalSampleRateChange = true };
+            SampleFormat[] fallbackFmts = wantDop
+                ? [SampleFormat.S32, SampleFormat.S24]
+                : [SampleFormat.F32, SampleFormat.S32, SampleFormat.S24, SampleFormat.S16];
+            foreach (var sf in fallbackFmts)
+            {
+                var fmt = new AudioFormat { Channels = 2, SampleRate = rate, Format = sf };
+                try
+                {
+                    if (wantDop && source.Current != null && source.Current.DopIsS24 != (sf == SampleFormat.S24))
+                    {
+                        source.Current.DopIsS24 = sf == SampleFormat.S24;
+                        source.Seek(source.Position);
+                    }
+                    _dev = Engine.InitializePlaybackDevice(info, fmt, sharedCfg);
+                    _dev.MasterMixer.Volume = 1.0f;
+                    _feed = new Feed(Engine, fmt, source);
+                    _dev.MasterMixer.AddComponent(_feed);
+                    _name = device; _rate = rate; _bitDepth = wantBits; _nativeDsd = false; _dop = wantDop;
+                    return;
+                }
+                catch (Exception e) { lastErr = e; _dev?.Dispose(); _dev = null; _feed = null; }
+            }
+        }
+        throw lastErr ?? new InvalidOperationException("Failed to initialize audio device.");
+    }
+
+    static MiniAudioDeviceConfig BuildConfig(AudioOutputMode mode)
+    {
+        var cfg = new MiniAudioDeviceConfig { PeriodSizeInMilliseconds = 20, Periods = 3 };
+        if (mode == AudioOutputMode.Exclusive)
+        {
+            cfg.Playback = new DeviceSubConfig { ShareMode = ShareMode.Exclusive };
+            if (OperatingSystem.IsWindows())
+                cfg.Wasapi = new WasapiSettings { Usage = WasapiUsage.ProAudio, NoAutoConvertSRC = true, NoDefaultQualitySRC = true, NoAutoStreamRouting = true, NoHardwareOffloading = true };
+            else if (OperatingSystem.IsMacOS())
+                cfg.CoreAudio = new CoreAudioSettings { AllowNominalSampleRateChange = true };
+            else if (OperatingSystem.IsLinux())
+                cfg.Alsa = new AlsaSettings { NoAutoFormat = true, NoAutoChannels = true, NoAutoResample = true };
+        }
+        return cfg;
+    }
+
+    public void Start()
+    {
+        if (_coreAudioDop != null && !_running) { _coreAudioDop.Start(); _running = true; return; }
+        if (_wasapiDop != null && !_running) { _wasapiDop.Start(); _running = true; return; }
+        if (_alsaDsd != null && !_running) { _alsaDsd.Start(); _running = true; return; }
+        if (_asio != null && !_running) { _asio.Start(); _running = true; return; }
+        if (_dev != null && !_running) { _dev.Start(); _running = true; }
+    }
+    public void Pause()
+    {
+        if (_coreAudioDop != null && _running) { _coreAudioDop.Pause(); _running = false; return; }
+        if (_wasapiDop != null && _running) { _wasapiDop.Pause(); _running = false; return; }
+        if (_alsaDsd != null && _running) { _alsaDsd.Pause(); _running = false; return; }
+        if (_asio != null && _running) { _asio.Pause(); _running = false; return; }
+        if (_dev != null && _running) { _dev.Stop(); _running = false; }
+    }
+
+    void Close()
+    {
+        Pause();
+        if (_coreAudioDop != null) { _coreAudioDop.Dispose(); _coreAudioDop = null; }
+        if (_wasapiDop != null) { _wasapiDop.Dispose(); _wasapiDop = null; }
+        if (_alsaDsd != null) { _alsaDsd.Dispose(); _alsaDsd = null; }
+        if (_asio != null) { _asio.Dispose(); _asio = null; }
+        if (_feed != null) _dev?.MasterMixer.RemoveComponent(_feed);
+        _dev?.Dispose(); _feed?.Dispose(); _dev = null; _feed = null;
+        _nativeDsd = false; _dop = false; _bitDepth = 0;
+    }
+    public void Dispose() { Close(); _engine?.Dispose(); _engine = null; }
+
+    sealed class Feed(AudioEngine e, AudioFormat f, Pipeline p) : SoundComponent(e, f)
+    {
+        public override string Name { get; set; } = "Music Center";
+        protected override void GenerateAudio(Span<float> buffer, int channels) => p.Read(buffer);
+    }
+}

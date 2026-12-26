@@ -1,0 +1,117 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="using:MusicCenter.App" x:Class="MusicCenter.App.MainWindow"
+        Title="Music Center" Icon="avares://MusicCenter/Assets/icon.png" Width="1280" Height="830" MinWidth="962" MinHeight="640" WindowStartupLocation="CenterScreen" TransparencyLevelHint="AcrylicBlur, None" DragDrop.AllowDrop="True">
+  <DockPanel>
+    <NativeMenuBar DockPanel.Dock="Top" />
+    <!-- player -->
+    <Border DockPanel.Dock="Top" Height="80" Classes="glass" Margin="8,8,8,0">
+      <Grid RowDefinitions="*,18">
+        <Grid ColumnDefinitions="242,*,Auto">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="0,8,0,0">
+            <Button Name="BShuffle" Classes="icon" ToolTip.Tip="{a:T shuffle}" AutomationProperties.Name="{a:T shuffle}"><PathIcon Data="{StaticResource IShuffle}" Width="16" Height="16" /></Button>
+            <Button Name="BPrev" Classes="icon" ToolTip.Tip="{a:T prev}" AutomationProperties.Name="{a:T prev}"><PathIcon Data="{StaticResource IPrev}" /></Button>
+            <Button Name="BPlay" Classes="icon" Width="44" Height="44" CornerRadius="12" ToolTip.Tip="{a:T playpause}" AutomationProperties.Name="{a:T playpause}"><PathIcon Name="PlayIcon" Data="{StaticResource IPlay}" Width="24" Height="24" /></Button>
+            <Button Name="BNext" Classes="icon" ToolTip.Tip="{a:T next}" AutomationProperties.Name="{a:T next}"><PathIcon Data="{StaticResource INext}" /></Button>
+            <Button Name="BRepeat" Classes="icon"><Panel><PathIcon Data="{StaticResource IRepeat}" Width="17" Height="17" /><TextBlock Name="RepeatOne" Text="1" FontSize="9" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-5,0" IsVisible="False" /></Panel></Button>
+          </StackPanel>
+          <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="10,8,18,0" Name="NowPlaying" Background="Transparent">
+            <a:CoverImage x:Name="NowCover" Width="46" Height="46" Radius="6" Decode="96" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0" Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Name="NowTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><Border Name="NowHr" Classes="hr" IsVisible="False"><TextBlock Text="Hi-Res" /></Border><Border Name="NowDsee" Classes="dsee" IsVisible="False" ToolTip.Tip="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" Width="13" Height="13" Foreground="#E7C96B" /></Border></StackPanel>
+              <TextBlock Name="NowSub" Classes="sec" FontSize="13" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,8,16,0">
+            <TextBlock Name="TimeText" Classes="sec" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" FontFeatures="tnum" />
+            <Button Name="BDsee" Classes="icon" ToolTip.Tip="{a:T dsee}" AutomationProperties.Name="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" /></Button>
+            <Button Name="BEq" Classes="icon" ToolTip.Tip="{a:T eq}" AutomationProperties.Name="{a:T eq}"><PathIcon Data="{StaticResource IEq}" /></Button>
+            <Button Name="BOut" Classes="icon" ToolTip.Tip="{a:T output}" AutomationProperties.Name="{a:T output}"><PathIcon Data="{StaticResource IOutput}" /></Button>
+            <Button Name="BQueue" Classes="icon" ToolTip.Tip="{a:T queue}" AutomationProperties.Name="{a:T queue}"><PathIcon Data="{StaticResource IQueue}" /></Button>
+            <Button Name="BMute" Classes="icon" ToolTip.Tip="{a:T volume}" AutomationProperties.Name="{a:T volume}"><PathIcon Name="MuteIcon" Data="{StaticResource IVolume}" /></Button>
+            <Slider Name="Vol" Classes="seek" Width="96" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" VerticalAlignment="Center" AutomationProperties.Name="{a:T volume}" />
+          </StackPanel>
+        </Grid>
+        <Slider Grid.Row="1" Name="Seek" Classes="seek" Minimum="0" Maximum="1" LargeChange="10" SmallChange="5" VerticalAlignment="Center" Margin="18,0" IsEnabled="False" AutomationProperties.Name="{a:T length}" />
+      </Grid>
+    </Border>
+    <!-- status -->
+    <Border Name="StatusBar" DockPanel.Dock="Bottom" Classes="glass" Margin="8,0,8,8" IsVisible="False">
+      <Grid ColumnDefinitions="*,220,Auto" Height="42" Margin="16,0,8,0">
+        <TextBlock Name="StatusText" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
+        <ProgressBar Name="StatusProgress" Grid.Column="1" VerticalAlignment="Center" Margin="12,0" MinWidth="0" />
+        <Button Name="StatusCancel" Grid.Column="2" Content="{a:T cancel}" FontSize="12" Padding="12,3" MinHeight="26" />
+      </Grid>
+    </Border>
+    <!-- sidebar -->
+    <Border DockPanel.Dock="Left" Width="234" Classes="glass" Margin="8">
+      <DockPanel>
+        <TextBox Name="Search" Classes="search" DockPanel.Dock="Top" Margin="10,10,10,4" PlaceholderText="{a:T search}" AutomationProperties.Name="{a:T search}" />
+        <ListBox Name="Nav" Classes="nav" SelectionMode="Single">
+          <ListBox.ItemTemplate><DataTemplate x:DataType="a:NavItem">
+            <Panel>
+              <TextBlock Text="{Binding Text}" Classes="sec" FontSize="12" FontWeight="SemiBold" IsVisible="{Binding IsHeader}" VerticalAlignment="Bottom" Margin="0,10,0,4" />
+              <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsHeader}" VerticalAlignment="Center"><PathIcon Data="{Binding Icon}" Foreground="{DynamicResource AccentText}" /><TextBlock Text="{Binding Text}" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="164" /></StackPanel>
+            </Panel>
+          </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+    <!-- content -->
+    <Panel>
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="24,22,28,18">
+          <Button Name="BBack" Classes="icon" VerticalAlignment="Top" Margin="-10,0,4,0" ToolTip.Tip="{a:T back}" AutomationProperties.Name="{a:T back}"><PathIcon Data="{StaticResource IBack}" /></Button>
+          <a:CoverImage x:Name="HeadCover" Grid.Column="1" Width="156" Height="156" Decode="400" Margin="0,0,24,0" IsVisible="False" Radius="10" />
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="5">
+            <TextBlock Name="HeadTitle" FontSize="30" FontWeight="Bold" LineHeight="36" LetterSpacing="0.5" TextTrimming="CharacterEllipsis" />
+            <TextBlock Name="HeadSub" Foreground="{DynamicResource AccentText}" FontSize="16" TextTrimming="CharacterEllipsis" />
+            <TextBlock Name="HeadInfo" Classes="sec" FontSize="13" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Name="BMore" Content="{a:T remove}" IsVisible="False" />
+            <Button Name="BPlayAll" Classes="accent" Content="{a:T play}" /><Button Name="BShuffleAll" Content="{a:T shuffle}" />
+          </StackPanel>
+        </Grid>
+        <Panel>
+        <DockPanel Name="TrackPane">
+          <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="30" Margin="20,0,24,4">
+            <Grid ColumnDefinitions="40,5*,3*,3*,96,120,70" Name="Heads">
+              <Button Classes="head" Grid.Column="1" Tag="title" /><Button Classes="head" Grid.Column="2" Tag="artist" /><Button Classes="head" Grid.Column="3" Tag="album" />
+              <Button Classes="head" Grid.Column="4" Tag="rating" /><Button Classes="head" Grid.Column="5" Tag="format" /><Button Classes="head" Grid.Column="6" Tag="length" HorizontalContentAlignment="Right" />
+            </Grid>
+          </Border>
+          <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple">
+            <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow">
+              <Grid ColumnDefinitions="40,5*,3*,3*,96,120,70" Margin="12,0,16,0" Background="Transparent">
+                <Panel><TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" IsVisible="{Binding !IsCurrent}" /><PathIcon Data="{StaticResource IPlay}" Foreground="{DynamicResource Accent}" Width="12" Height="12" HorizontalAlignment="Left" IsVisible="{Binding IsCurrent}" /></Panel>
+                <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,14,0">
+                  <a:CoverImage Source="{Binding T.Cover}" Width="38" Height="38" Radius="5" Decode="72" Margin="0,0,14,0" />
+                  <DockPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"><Border Classes="hr" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding T.IsHiRes}"><TextBlock Text="Hi-Res" /></Border><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" /></DockPanel>
+                </Grid>
+                <TextBlock Grid.Column="2" Classes="cell sec" Text="{Binding Artist}" /><TextBlock Grid.Column="3" Classes="cell sec" Text="{Binding Album}" />
+                <a:Stars Grid.Column="4" Value="{Binding Rating, Mode=TwoWay}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="5" Classes="cell sec" FontSize="12" Text="{Binding Format}" /><TextBlock Grid.Column="6" Classes="sec" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Length}" FontFeatures="tnum" />
+              </Grid>
+            </DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <ListBox Name="Tiles" Classes="tiles" IsVisible="False" Padding="12,0">
+          <ListBox.ItemTemplate><DataTemplate x:DataType="a:TileRow">
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="a:Tile">
+                <Button Classes="tile" Width="{Binding Width}" Click="OnTile" AutomationProperties.Name="{Binding Title}">
+                  <StackPanel Spacing="2"><a:CoverImage Source="{Binding Cover}" Width="{Binding Side}" Height="{Binding Side}" Radius="{Binding Radius}" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="Medium" /><TextBlock Text="{Binding Sub}" Classes="sec" TextTrimming="CharacterEllipsis" FontSize="12" /></StackPanel>
+                </Button>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        </Panel>
+      </DockPanel>
+      <StackPanel Name="Empty" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14" MaxWidth="440">
+        <PathIcon Data="{StaticResource INote}" Width="44" Height="44" Foreground="{DynamicResource Line}" /><TextBlock Name="EmptyText" Classes="sec" TextWrapping="Wrap" TextAlignment="Center" /><Button Name="BEmptyImport" Classes="accent" Content="{a:T importfolder}" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Panel>
+  </DockPanel>
+</Window>

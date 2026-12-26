@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><IsPackable>false</IsPackable><NoWarn>$(NoWarn);xUnit1031</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <ProjectReference Include="../MusicCenter.Core/MusicCenter.Core.csproj" />
+    <None Include="fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <Using Include="Xunit" /><Using Include="MusicCenter.Core" />
+  </ItemGroup>
+</Project>

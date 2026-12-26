@@ -1,0 +1,228 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+namespace MusicCenter.Core;
+
+/// <summary>
+/// Pure-integer Windows WASAPI Exclusive DoP output via IAudioClient/IAudioRenderClient.
+/// Bypasses float32 mixers completely so 0x05/0xFA DoP markers reach the DAC bit-exactly.
+/// </summary>
+internal sealed class WasapiDopOutput : IDisposable
+{
+    [DllImport("ole32")] static extern int CoInitializeEx(IntPtr r, int f);
+    [DllImport("ole32")] static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, uint ctx, ref Guid iid, out IntPtr ppv);
+    [DllImport("ole32")] static extern void CoTaskMemFree(IntPtr pv);
+    [DllImport("ole32")] static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+    static Guid CLSID_MMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    static Guid IID_IMMDeviceEnumerator = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
+    static Guid IID_IAudioClient = new("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2");
+    static Guid IID_IAudioRenderClient = new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
+    static Guid KSDATAFORMAT_SUBTYPE_PCM = new("00000001-0000-0010-8000-00aa00389b71");
+    static PROPERTYKEY PKEY_Device_FriendlyName = new() { fmtid = new("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+
+    [StructLayout(LayoutKind.Sequential)] struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+    [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort vt, r1, r2, r3; public IntPtr p1, p2; }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct WAVEFORMATEXTENSIBLE
+    {
+        public ushort wFormatTag, nChannels;
+        public uint nSamplesPerSec, nAvgBytesPerSec;
+        public ushort nBlockAlign, wBitsPerSample, cbSize, wValidBitsPerSample;
+        public uint dwChannelMask;
+        public Guid SubFormat;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DEnumEndpoints(IntPtr t, int flow, int mask, out IntPtr col);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetDefaultEndpoint(IntPtr t, int flow, int role, out IntPtr dev);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetCount(IntPtr t, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DItem(IntPtr t, uint idx, out IntPtr dev);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DActivate(IntPtr t, ref Guid iid, uint clsCtx, IntPtr actParams, out IntPtr iface);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DOpenPropStore(IntPtr t, int stgm, out IntPtr props);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DPropGetValue(IntPtr t, ref PROPERTYKEY key, out PROPVARIANT pv);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DInit(IntPtr t, int shareMode, uint flags, long bufDur, long period, IntPtr fmt, IntPtr sess);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBufSize(IntPtr t, out uint frames);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPadding(IntPtr t, out uint frames);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetPeriod(IntPtr t, out long defPer, out long minPer);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DVoidCall(IntPtr t);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetService(IntPtr t, ref Guid iid, out IntPtr ppv);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DGetBuffer(IntPtr t, uint frames, out IntPtr data);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int DReleaseBuffer(IntPtr t, uint frames, uint flags);
+
+    static T V<T>(IntPtr o, int slot) where T : class
+        => (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(o), slot * IntPtr.Size), typeof(T));
+
+    IntPtr _client, _render;
+    uint _bufFrames;
+    int _bitsPerSample; // 32 or 24
+    Pipeline? _source;
+    Thread? _thread;
+    volatile bool _running, _stop;
+
+    public void Open(string? deviceName, int rate, Pipeline source)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        OpenWin(deviceName, rate, source);
+    }
+
+    [SupportedOSPlatform("windows")]
+    void OpenWin(string? deviceName, int rate, Pipeline source)
+    {
+        Close();
+        _source = source;
+        CoInitializeEx(IntPtr.Zero, 0);
+        int hr = CoCreateInstance(ref CLSID_MMDeviceEnumerator, IntPtr.Zero, 1, ref IID_IMMDeviceEnumerator, out IntPtr enumPtr);
+        if (hr < 0 || enumPtr == IntPtr.Zero) throw new InvalidOperationException($"MMDeviceEnumerator failed (0x{hr:X8}).");
+
+        IntPtr devPtr = IntPtr.Zero;
+        try
+        {
+            if (string.IsNullOrEmpty(deviceName))
+            {
+                hr = V<DGetDefaultEndpoint>(enumPtr, 4)(enumPtr, 0, 0, out devPtr);
+                if (hr < 0 || devPtr == IntPtr.Zero) throw new InvalidOperationException($"No default audio device (0x{hr:X8}).");
+            }
+            else
+            {
+                V<DEnumEndpoints>(enumPtr, 3)(enumPtr, 0, 1, out IntPtr colPtr);
+                if (colPtr != IntPtr.Zero)
+                {
+                    try
+                    {
+                        V<DGetCount>(colPtr, 3)(colPtr, out uint cnt);
+                        for (uint i = 0; i < cnt; i++)
+                        {
+                            V<DItem>(colPtr, 4)(colPtr, i, out IntPtr cand);
+                            if (cand == IntPtr.Zero) continue;
+                            if (FriendlyName(cand) == deviceName) { devPtr = cand; break; }
+                            Marshal.Release(cand);
+                        }
+                    }
+                    finally { Marshal.Release(colPtr); }
+                }
+                if (devPtr == IntPtr.Zero) throw new InvalidOperationException($"Audio device '{deviceName}' not found.");
+            }
+
+            hr = V<DActivate>(devPtr, 3)(devPtr, ref IID_IAudioClient, 1, IntPtr.Zero, out _client);
+            if (hr < 0 || _client == IntPtr.Zero) throw new InvalidOperationException($"IAudioClient Activate failed (0x{hr:X8}).");
+        }
+        finally
+        {
+            if (devPtr != IntPtr.Zero) Marshal.Release(devPtr);
+            Marshal.Release(enumPtr);
+        }
+
+        V<DGetPeriod>(_client, 9)(_client, out long defPer, out _);
+        long bufDur = Math.Max(defPer * 3, 300_000); // >= 30 ms
+
+        (int bits, int valid)[] candidates = [(32, 24), (32, 32), (24, 24)];
+        int initHr = -1;
+        IntPtr wfxPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEFORMATEXTENSIBLE>());
+        try
+        {
+            foreach (var (bits, valid) in candidates)
+            {
+                ushort align = (ushort)(2 * (bits / 8));
+                var wfx = new WAVEFORMATEXTENSIBLE
+                {
+                    wFormatTag = 0xFFFE,
+                    nChannels = 2,
+                    nSamplesPerSec = (uint)rate,
+                    nAvgBytesPerSec = (uint)rate * align,
+                    nBlockAlign = align,
+                    wBitsPerSample = (ushort)bits,
+                    cbSize = 22,
+                    wValidBitsPerSample = (ushort)valid,
+                    dwChannelMask = 3,
+                    SubFormat = KSDATAFORMAT_SUBTYPE_PCM,
+                };
+                Marshal.StructureToPtr(wfx, wfxPtr, false);
+                initHr = V<DInit>(_client, 3)(_client, 1 /* AUDCLNT_SHAREMODE_EXCLUSIVE */, 0, bufDur, 0, wfxPtr, IntPtr.Zero);
+                if (initHr >= 0) { _bitsPerSample = bits; break; }
+            }
+        }
+        finally { Marshal.FreeHGlobal(wfxPtr); }
+
+        if (initHr < 0)
+        {
+            Close();
+            throw new InvalidOperationException($"WASAPI Exclusive DoP init failed at {rate} Hz (0x{initHr:X8}).");
+        }
+
+        V<DGetBufSize>(_client, 4)(_client, out _bufFrames);
+        hr = V<DGetService>(_client, 14)(_client, ref IID_IAudioRenderClient, out _render);
+        if (hr < 0 || _render == IntPtr.Zero) { Close(); throw new InvalidOperationException($"IAudioRenderClient failed (0x{hr:X8})."); }
+    }
+
+    static string? FriendlyName(IntPtr devPtr)
+    {
+        if (V<DOpenPropStore>(devPtr, 4)(devPtr, 0, out IntPtr ps) < 0 || ps == IntPtr.Zero) return null;
+        try
+        {
+            if (V<DPropGetValue>(ps, 5)(ps, ref PKEY_Device_FriendlyName, out var pv) < 0) return null;
+            try { return pv.vt == 31 ? Marshal.PtrToStringUni(pv.p1) : null; }
+            finally { PropVariantClear(ref pv); }
+        }
+        finally { Marshal.Release(ps); }
+    }
+
+    public void Start()
+    {
+        if (_client == IntPtr.Zero || _running) return;
+        _stop = false; _running = true;
+        V<DVoidCall>(_client, 10)(_client);
+        _thread = new Thread(Run) { IsBackground = true, Name = "wasapi-dop", Priority = ThreadPriority.AboveNormal };
+        _thread.Start();
+    }
+
+    public void Pause()
+    {
+        if (!_running) return;
+        _running = false; _stop = true;
+        _thread?.Join(500);
+        _thread = null;
+        if (_client != IntPtr.Zero) try { V<DVoidCall>(_client, 11)(_client); } catch { }
+    }
+
+    unsafe void Run()
+    {
+        var dop = new int[_bufFrames * 2];
+        while (!_stop && _running && _source is { } src)
+        {
+            if (V<DGetPadding>(_client, 6)(_client, out uint pad) < 0) break;
+            uint avail = _bufFrames > pad ? _bufFrames - pad : 0;
+            if (avail < 64) { Thread.Sleep(4); continue; }
+            if (avail > _bufFrames) avail = _bufFrames;
+            if (V<DGetBuffer>(_render, 3)(_render, avail, out IntPtr data) < 0 || data == IntPtr.Zero) { Thread.Sleep(4); continue; }
+
+            int need = (int)avail * 2;
+            int got = src.ReadDopInt32(dop.AsSpan(0, need));
+            for (var i = got; i < need; i++) dop[i] = 0x05696900; // DoP silence
+
+            if (_bitsPerSample == 32)
+            {
+                var p = (int*)data;
+                for (var i = 0; i < need; i++) p[i] = dop[i];
+            }
+            else
+            {
+                var p = (byte*)data;
+                for (var i = 0; i < need; i++)
+                {
+                    int v = dop[i] >> 8;
+                    p[3 * i] = (byte)v; p[3 * i + 1] = (byte)(v >> 8); p[3 * i + 2] = (byte)(v >> 16);
+                }
+            }
+            V<DReleaseBuffer>(_render, 4)(_render, avail, 0);
+        }
+    }
+
+    public void Close()
+    {
+        Pause();
+        if (_render != IntPtr.Zero) { try { Marshal.Release(_render); } catch { } _render = IntPtr.Zero; }
+        if (_client != IntPtr.Zero) { try { Marshal.Release(_client); } catch { } _client = IntPtr.Zero; }
+    }
+
+    public void Dispose() => Close();
+}

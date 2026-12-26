@@ -1,0 +1,76 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="MusicCenter.App.App" Name="Music Center" RequestedThemeVariant="Default">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#B2934D" />
+        <ColorPaletteResources x:Key="Dark" Accent="#B2934D" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://MusicCenter/Styles.axaml" />
+  </Application.Styles>
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Bg" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="BgGlass" Color="#EBFFFFFF" />
+          <SolidColorBrush x:Key="Side" Color="#F5F5F7" />
+          <SolidColorBrush x:Key="Glass" Color="#B8F4F4F6" />
+          <SolidColorBrush x:Key="Edge" Color="#12000000" />
+          <SolidColorBrush x:Key="Line" Color="#1F000000" />
+          <SolidColorBrush x:Key="Fg" Color="#1D1D1F" />
+          <SolidColorBrush x:Key="Fg2" Color="#6E6E73" />
+          <SolidColorBrush x:Key="Hover" Color="#0D000000" />
+          <SolidColorBrush x:Key="Fill" Color="#14000000" />
+          <SolidColorBrush x:Key="Sel" Color="#2EB2934D" />
+          <SolidColorBrush x:Key="Tile" Color="#E9E9EC" />
+          <SolidColorBrush x:Key="Accent" Color="#B2934D" />
+          <SolidColorBrush x:Key="AccentFill" Color="#8E7030" />
+          <SolidColorBrush x:Key="AccentText" Color="#80692F" />
+          <BoxShadows x:Key="Lift">0 1 2 0 #14000000, 0 6 20 0 #12000000</BoxShadows>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Bg" Color="#1C1C1E" />
+          <SolidColorBrush x:Key="BgGlass" Color="#E01C1C1E" />
+          <SolidColorBrush x:Key="Side" Color="#28282B" />
+          <SolidColorBrush x:Key="Glass" Color="#A82E2E32" />
+          <SolidColorBrush x:Key="Edge" Color="#1FFFFFFF" />
+          <SolidColorBrush x:Key="Line" Color="#2EFFFFFF" />
+          <SolidColorBrush x:Key="Fg" Color="#F5F5F7" />
+          <SolidColorBrush x:Key="Fg2" Color="#A6A6AB" />
+          <SolidColorBrush x:Key="Hover" Color="#12FFFFFF" />
+          <SolidColorBrush x:Key="Fill" Color="#1FFFFFFF" />
+          <SolidColorBrush x:Key="Sel" Color="#42C9A85C" />
+          <SolidColorBrush x:Key="Tile" Color="#38383B" />
+          <SolidColorBrush x:Key="Accent" Color="#CDAA5E" />
+          <SolidColorBrush x:Key="AccentFill" Color="#8E7030" />
+          <SolidColorBrush x:Key="AccentText" Color="#DDBD78" />
+          <BoxShadows x:Key="Lift">0 1 2 0 #50000000, 0 8 24 0 #40000000</BoxShadows>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius><CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+      <FontFamily x:Key="AppFont">SF Pro Text, SF Pro Display, -apple-system, BlinkMacSystemFont, PingFang TC, Hiragino Sans, Segoe UI Variable Text, Microsoft JhengHei UI, Inter, sans-serif</FontFamily>
+      <StreamGeometry x:Key="IPlay">M7,4 L20,12 L7,20 Z</StreamGeometry>
+      <StreamGeometry x:Key="IPause">M6,4 H10 V20 H6 Z M14,4 H18 V20 H14 Z</StreamGeometry>
+      <StreamGeometry x:Key="INext">M5,5 L15,12 L5,19 Z M16,5 H18.5 V19 H16 Z</StreamGeometry>
+      <StreamGeometry x:Key="IPrev">M19,5 L9,12 L19,19 Z M5.5,5 H8 V19 H5.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="IShuffle">M3,6.2 H7.2 L15.6,16.2 H17.5 V13.6 L21.5,17.2 L17.5,20.8 V18.2 H14.7 L6.3,8.2 H3 Z M3,16.2 H6.3 L8.6,13.4 L9.9,15 L7.2,18.2 H3 Z M14.7,6.2 H17.5 V3.6 L21.5,7.2 L17.5,10.8 V8.2 H15.6 L13.3,10.9 L12,9.4 Z</StreamGeometry>
+      <StreamGeometry x:Key="IRepeat">M4,11 V9.5 A3.5,3.5 0 0 1 7.5,6 H16 V3.4 L20,7 L16,10.6 V8 H7.5 A1.5,1.5 0 0 0 6,9.5 V11 Z M20,13 V14.5 A3.5,3.5 0 0 1 16.5,18 H8 V20.6 L4,17 L8,13.4 V16 H16.5 A1.5,1.5 0 0 0 18,14.5 V13 Z</StreamGeometry>
+      <StreamGeometry x:Key="IVolume">M3,9 H7 L12,4.5 V19.5 L7,15 H3 Z M14.5,8.3 A5,5 0 0 1 14.5,15.7 L13.5,14.6 A3.5,3.5 0 0 0 13.5,9.4 Z M16.8,5.8 A8.5,8.5 0 0 1 16.8,18.2 L15.8,17.1 A7,7 0 0 0 15.8,6.9 Z</StreamGeometry>
+      <StreamGeometry x:Key="IMute">M3,9 H7 L12,4.5 V19.5 L7,15 H3 Z M14.6,9.7 L15.7,8.6 L18,10.9 L20.3,8.6 L21.4,9.7 L19.1,12 L21.4,14.3 L20.3,15.4 L18,13.1 L15.7,15.4 L14.6,14.3 L16.9,12 Z</StreamGeometry>
+      <StreamGeometry x:Key="IEq">M5.2,4 H6.8 V11 H8.5 V13 H3.5 V11 H5.2 Z M5.2,14.5 H6.8 V20 H5.2 Z M11.2,4 H12.8 V6 H14.5 V8 H9.5 V6 H11.2 Z M11.2,9.5 H12.8 V20 H11.2 Z M17.2,4 H18.8 V14.5 H20.5 V16.5 H15.5 V14.5 H17.2 Z M17.2,18 H18.8 V20 H17.2 Z</StreamGeometry>
+      <StreamGeometry x:Key="IQueue">M3,5 H21 V6.6 H3 Z M3,10 H13 V11.6 H3 Z M3,15 H13 V16.6 H3 Z M15.5,10 L22,14 L15.5,18 Z</StreamGeometry>
+      <StreamGeometry x:Key="IOutput">F0 M6,2.5 H18 V21.5 H6 Z M7.5,4 V20 H16.5 V4 Z M12,5.3 A1.6,1.6 0 1 0 12,8.5 A1.6,1.6 0 1 0 12,5.3 Z M12,10 A4.2,4.2 0 1 0 12,18.4 A4.2,4.2 0 1 0 12,10 Z M12,11.5 A2.7,2.7 0 1 1 12,16.9 A2.7,2.7 0 1 1 12,11.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="INote">M9,4 L19,2.5 V15.5 A2.8,2.5 0 1 1 17.4,13.2 V6.6 L10.6,7.6 V18 A2.8,2.5 0 1 1 9,15.7 Z</StreamGeometry>
+      <StreamGeometry x:Key="IDisc">F0 M12,2.5 A9.5,9.5 0 1 0 12,21.5 A9.5,9.5 0 1 0 12,2.5 Z M12,4 A8,8 0 1 1 12,20 A8,8 0 1 1 12,4 Z M12,8.8 A3.2,3.2 0 1 0 12,15.2 A3.2,3.2 0 1 0 12,8.8 Z M12,10.3 A1.7,1.7 0 1 1 12,13.7 A1.7,1.7 0 1 1 12,10.3 Z</StreamGeometry>
+      <StreamGeometry x:Key="IPerson">F0 M12,3 A4.5,4.5 0 1 0 12,12 A4.5,4.5 0 1 0 12,3 Z M12,4.5 A3,3 0 1 1 12,10.5 A3,3 0 1 1 12,4.5 Z M3.5,21 A8.5,7.5 0 0 1 20.5,21 H19 A7,6 0 0 0 5,21 Z</StreamGeometry>
+      <StreamGeometry x:Key="IPlus">M11.2,4 H12.8 V11.2 H20 V12.8 H12.8 V20 H11.2 V12.8 H4 V11.2 H11.2 Z</StreamGeometry>
+      <StreamGeometry x:Key="IClock">F0 M12,2.5 A9.5,9.5 0 1 0 12,21.5 A9.5,9.5 0 1 0 12,2.5 Z M12,4 A8,8 0 1 1 12,20 A8,8 0 1 1 12,4 Z M11.2,6.5 H12.8 V11.7 L16.4,14.4 L15.4,15.7 L11.2,12.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="IStar">M12,2.8 L14.8,8.9 L21.5,9.6 L16.5,14.1 L17.9,20.7 L12,17.3 L6.1,20.7 L7.5,14.1 L2.5,9.6 L9.2,8.9 Z</StreamGeometry>
+      <StreamGeometry x:Key="IList">M4,5 H20 V6.6 H4 Z M4,11.2 H20 V12.8 H4 Z M4,17.4 H20 V19 H4 Z</StreamGeometry>
+      <StreamGeometry x:Key="IDevice">F0 M7,2 H17 V22 H7 Z M8.5,3.5 V20.5 H15.5 V3.5 Z M9.5,5 H14.5 V11.5 H9.5 Z M12,13.5 A2.2,2.2 0 1 0 12,17.9 A2.2,2.2 0 1 0 12,13.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="IBack">M14.5,5 L16,6.4 L10.3,12 L16,17.6 L14.5,19 L7.5,12 Z</StreamGeometry>
+      <StreamGeometry x:Key="IDsee">M3.5,13 H6 V20 H3.5 Z M8.5,9.5 H11 V20 H8.5 Z M13.5,6 H16 V20 H13.5 Z M19,2.5 L20.1,5.9 L23.5,7 L20.1,8.1 L19,11.5 L17.9,8.1 L14.5,7 L17.9,5.9 Z</StreamGeometry>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

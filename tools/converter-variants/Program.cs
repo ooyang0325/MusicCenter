@@ -1,0 +1,14 @@
+using MusicCenter.Core; using System.Runtime.InteropServices; using System.Collections.Concurrent;
+var tables=ToneTables.Load(ToneTables.FindInstalled()!); var files=File.ReadAllLines(args[0]); var tab=new ConcurrentDictionary<string,List<int>>();
+short C(float x)=>(short)Math.Clamp(x,-32768,32767);
+var V=new Dictionary<string,Func<int,int,RV>>(); var rnd=new Random(1);
+V["base"]=(r,c)=>new(r,c); V["nearest"]=(r,c)=>new(r,c,q:v=>C(MathF.Round(v*32768))); V["half-up"]=(r,c)=>new(r,c,q:v=>C(MathF.Floor(v*32768+.5f))); V["trunc0"]=(r,c)=>new(r,c,q:v=>C(MathF.Truncate(v*32768)));
+V["dither-rpdf"]=(r,c)=>{var R=new Random(1);return new(r,c,q:v=>C(MathF.Floor(v*32768+(float)R.NextDouble())));}; V["dither-tpdf"]=(r,c)=>{var R=new Random(1);return new(r,c,q:v=>C(MathF.Floor(v*32768+.5f+(float)(R.NextDouble()-R.NextDouble()))));};
+V["x32767"]=(r,c)=>new(r,c,q:v=>C(MathF.Floor(v*32767))); V["b96L48"]=(r,c)=>new(r,c,true); 
+foreach(var l in new[]{80f,96f,100f,120f}) V["loss"+l]=(r,c)=>new(r,c,loss0:l); foreach(var b in new[]{.9,.91,.96,.98}) V["band"+b]=(r,c)=>new(r,c,band0:b); foreach(var s in new[]{-1,1,2}) V["shift"+s]=(r,c)=>new(r,c,shift:s);
+if(args.Length>1) foreach(var k in V.Keys.ToList()) if(!args[1].Split(",").Contains(k)) V.Remove(k);
+Parallel.ForEach(files,new ParallelOptions{MaxDegreeOfParallelism=3},f=>{ var want=SmfmfTag.Read(f)!; using var src=new ToneSource(f); var all=new List<float>(); var buf=new float[65536*src.Channels]; int g; while((g=src.Read(buf))>0&&all.Count<src.Rate*src.Channels*330) all.AddRange(buf.AsSpan(0,g)); var pcm=all.ToArray();
+ foreach(var (n,mk) in V){ var c=mk(src.Rate,src.Channels); var a=new ToneAnalyzer(tables,44100,2,16); var o=new List<byte>(); for(var p=0;p<pcm.Length;p+=65536*src.Channels) o.AddRange(MemoryMarshal.AsBytes(c.Process(pcm.AsSpan(p,Math.Min(65536*src.Channels,pcm.Length-p))))); o.AddRange(MemoryMarshal.AsBytes(c.Process(default)));
+  var x=CollectionsMarshal.AsSpan(o); for(var p=0;p<x.Length&&!a.Full;p+=4096) a.Feed(x.Slice(p,Math.Min(4096,x.Length-p)&~7)); var r=a.Finish().Smfmf; var A=Smfmf.Read(want).ToDictionary(q=>q.Id); var B=Smfmf.Read(r).ToDictionary(q=>q.Id);
+  var d=r.AsSpan().SequenceEqual(want)?0:1+new[]{"STBF","STMO","STHF"}.Sum(k=>B.ContainsKey(k)?A[k].Data.Zip(B[k].Data).Count(q=>q.First!=q.Second):300); lock(tab){ if(!tab.TryGetValue(n,out var L)) tab[n]=L=[]; L.Add(d);} } });
+foreach(var x in tab.OrderByDescending(x=>x.Value.Count(d=>d==0)).ThenBy(x=>x.Value.Sum())) Console.WriteLine($"{x.Key,-12} exact {x.Value.Count(d=>d==0)}/{x.Value.Count} sum {x.Value.Sum()} [{string.Join(",",x.Value.Order())}]");

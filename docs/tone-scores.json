@@ -1,0 +1,1002 @@
+{
+"format": "Each score is an ordered list of [name, expression]; evaluate in order, the entry 'value' is the result (int32). All arithmetic is IEEE double, strictly left to right with the usual precedence and parentheses, no fused multiply-add. float(x) rounds to float32. trunc(x) truncates toward zero to int32. neg, exp, pow as usual. if(cond, a, b). Dxxxxx = float64 and Fxxxxx = float32 read from the mapped image of the user's MMLib11.dll at that RVA (hex). Input names are defined in algorithm.md section 11.",
+"dllSha256": "0629f59999dea2e9199354f0361bb8e170b165fdbca434796f303aff6b6ca27a",
+"useAs": {
+"STHF 0x0800+i": "score 25+i, i=0..39",
+"STMO 0x0100+i": "score 65+i, i=0..9"
+},
+"scores": {
+"25": [
+[
+"value",
+"trunc(float(z55)*D3dc60 - (float(trans5)*D3dc58 + float(deg0)*D3dc50) - float(z37)*D3dc48 + float(z9)*D3dc40 + float(z31)*D3dc38 - float(z57)*D3dc30 - float(z0)*D3dc28 + float(tempoReg)*D3dc20 - float(tempoSpread)*D3dc18 - float(z24)*D3dc10 + D3dc08)"
+]
+],
+"26": [
+[
+"value",
+"trunc(exp(neg(pow(float(float(z7) - F3dc00)*float(float(z7) - F3dc00), D39f58))*D3dbf0)*D3dbe8 + (float(deg5)*D3dbe0 - float(deg0)*D3dbd8 - float(z44)*D3dbd0 + float(z4)*D3dbc8 - float(trans4)*D3dbc0 - float(z23)*D3dbb8 - float(decayB)*D3dbb0 + float(z47)*D3dba8 + float(z42)*D3dba0 - float(z9)*D3db98 + float(z55)*D3db90 + float(chordClarity)*D3db88 + float(majorRatio)*D3db80 - float(z46)*D3db78 + float(deg3)*D3db70 + float(z38)*D3db68 - float(valleyB)*D3db60 + float(z56)*D3db58 + float(deg4)*D3db50 + float(z35)*F39f60 + float(keyClarity)*D3db48 - float(z27)*D3db40 + float(chordVariety)*D3db38 - float(z40)*D3db30) - exp(neg(pow(float(float(z28) - F3dbfc)*float(float(z28) - F3dbfc), D39f58))*D3db28)*D3db20 + exp(neg(pow(float(float(z13) - F3dbf8)*float(float(z13) - F3dbf8), D39f58))*D3db18)*D3db10 + D3db08)"
+]
+],
+"27": [
+[
+"value",
+"trunc(float(z11)*D3daf0 + float(z8)*D3dae8 - float(deg3)*D3dae0 - float(z48)*D3dad8 + float(lowMid)*D3dad0 - float(peakSharp)*D3dac8 + float(z18)*D3dac0 - float(z10)*D3dab8 + float(z44)*D3dab0 + float(corrSame)*D3daa8 - float(z43)*D3daa0 + float(z4)*D3da98 + float(z53)*D3da90 + float(tempoReg)*D3da88 + float(z39)*D3da80 + float(z9)*D3da78 - exp(neg(F39f64*float(F39f64*float(float(deg0) - F3dafc)*float(float(deg0) - F3dafc))*float(F39f64*float(float(deg0) - F3dafc)*float(float(deg0) - F3dafc)))*D3da70)*D3da68 + exp(neg(F39f64*float(F39f64*float(float(z41) - F3db00)*float(float(z41) - F3db00))*float(F39f64*float(float(z41) - F3db00)*float(float(z41) - F3db00)))*D3da60)*D3da58 - exp(neg(F39f64*float(F39f64*float(float(z20) - F3daf8)*float(float(z20) - F3daf8))*float(F39f64*float(float(z20) - F3daf8)*float(float(z20) - F3daf8)))*D3da50)*D3da48 + D3da40)"
+]
+],
+"28": [
+[
+"value",
+"trunc(float(highMid)*D3da38 - float(z39)*D3da30 - float(z1)*D3da28 + float(z57)*D3da20 + float(majorRatio)*D3da18 - float(z48)*D3da10 + float(z16)*D3da08 - float(z10)*D3da00 + float(z40)*D3d9f8 - float(decayB)*D3d9f0 + float(z60)*D3d9e8 - float(z58)*D3d9e0 - float(z18)*D3d9d8 - float(z8)*D3d9d0 - float(chordVariety)*D3d9c8 + float(z50)*D3d9c0 + float(deg1)*D3d9b8 + float(z33)*D3d9b0 + float(tempoSpread)*D3d9a8 - float(z25)*D3d9a0 - float(z11)*D3d998 - float(tempoReg)*D3d990 - float(z9)*D3d988 + float(trans5)*D3d980 + float(z62)*D3d978 - float(z53)*D3d970 + float(z42)*D3d968 + D3d960)"
+]
+],
+"29": [
+[
+"value",
+"trunc(float(z32)*D3d958 + float(z59)*D3d950 + float(z61)*D3d948 + float(trans1)*D3d940 + float(z8)*D3d938 + float(z26)*D3d930 + float(z11)*D3d928 + float(z62)*D3d920 + float(z10)*D3d918 + float(z43)*D3d910 + float(levelVar)*D3d908 - float(trans6)*D3d900 - float(z45)*D3d8f8 - float(z31)*D3d8f0 - float(z23)*D3d8e8 - float(z12)*D3d8e0 - float(deg5)*D3d8d8 - float(z18)*D3d8d0 + float(z0)*D3d8c8 - float(chordVariety)*D3d8c0 - float(majorRatio)*D3d8b8 - float(z58)*D3d8b0 - float(z1)*D3d8a8 + float(z56)*D3d8a0 + float(peakHeight)*D3d898 - float(deg1)*D3d890 - float(z15)*D3d888 + float(peakSharp)*D3d880 - float(deg0)*D3d878 + float(z63)*D3d870 - float(valleyB)*D3d868 - float(z33)*D3d860 + float(z2)*D3d858 - float(deg4)*D3d850 - float(z52)*D3d848 - float(decayB)*D3d840 - float(z16)*D3d838 - float(z48)*D3d830 + D3d828)"
+]
+],
+"30": [
+[
+"value",
+"trunc(float(z32)*D3d820 - float(keyClarity)*D3d818 - float(z17)*D3d810 - float(z14)*D3d808 - float(z7)*D3d800 - float(z59)*D3d7f8 + float(deg5)*D3d7f0 - float(z13)*D3d7e8 - float(peakHeight)*D3d7e0 + float(z60)*D3d7d8 + float(trans4)*D3d7d0 - float(z41)*D3d7c8 + float(z27)*D3d7c0 - float(z25)*D3d7b8 - float(z18)*D3d7b0 - float(z9)*D3d7a8 - float(z2)*D3d7a0 + float(z56)*D3d798 - float(z54)*D3d790 + float(z29)*D3d788 + float(z15)*D3d780 + float(z46)*D3d778 - float(z1)*D3d770 - float(peakSharp)*D3d768 - float(trans7)*D3d760 + float(fluxBalance)*D3d758 + float(trans3)*D3d750 + float(z5)*D3d748 + float(z50)*D3d740 + float(deg0)*D3d738 - float(z20)*D3d730 + float(valleyB)*D3d728 - float(z10)*D3d720 + float(tempoSpread)*D3d718 + float(tempoReg)*D3d710 + float(lowMid)*D3d708 + float(chordVariety)*D3d700 + D3d6f8)"
+]
+],
+"31": [
+[
+"t0",
+"float(z58) - F3d6f4"
+],
+[
+"value",
+"trunc(exp(neg(float(float(float(decayB) - F3d590)*float(float(decayB) - F3d590))*float(float(float(decayB) - F3d590)*float(float(decayB) - F3d590)))*D3d610)*D3d588 + (exp(neg(float(float(float(z6) - F3d5a8)*float(float(z6) - F3d5a8))*float(float(float(z6) - F3d5a8)*float(float(z6) - F3d5a8)))*D3d5a0)*D3d598 + (exp(neg(float(float(float(z33) - F3d5e8)*float(float(z33) - F3d5e8))*float(float(float(z33) - F3d5e8)*float(float(z33) - F3d5e8)))*D3d5e0)*D3d5d8 + (exp(neg(float(float(float(levelVar) - F3d6f0)*float(float(levelVar) - F3d6f0))*float(float(float(levelVar) - F3d6f0)*float(float(levelVar) - F3d6f0)))*D3d6e8)*D3d6e0 + (float(z45)*D3d6d8 + float(chordVariety)*D3d6d0 - float(z44)*D3d6c8 + float(z26)*D3d6c0 + float(z4)*D3d6b8 - float(peakCount)*D3d6b0 - float(z49)*D3d6a8 - float(z9)*D3d6a0 + float(peakSharp)*D3d698 + float(z6)*D3d690 + float(constB)*F39f60 + float(corrSame)*D3d688 - float(z8)*D3d680 + float(z48)*D3d678 - float(fluxBalance)*D3d670 + float(z0)*D3d668 - float(z32)*D3d660 - float(z30)*D3d658 - float(z10)*D3d650 + float(z42)*D3d648 + float(deg0)*D3d640 - float(z1)*D3d638) - exp(neg(float(float(constB)*float(constB) + float(float(float(corrShift) - F3d630)*float(float(corrShift) - F3d630)))*float(float(constB)*float(constB) + float(float(float(corrShift) - F3d630)*float(float(corrShift) - F3d630))))*D3d628)*D3d620 - exp(neg(float(float(float(z52) - F3d618)*float(float(z52) - F3d618))*float(float(float(z52) - F3d618)*float(float(z52) - F3d618)))*D3d610)*D3d608 - exp(neg(float(float(float(z10) - F3d600)*float(float(z10) - F3d600))*float(float(float(z10) - F3d600)*float(float(z10) - F3d600)))*D3d5f8)*D3d5f0) - exp(neg(float(float(float(z46) - F3d5d0)*float(float(z46) - F3d5d0))*float(float(float(z46) - F3d5d0)*float(float(z46) - F3d5d0)))*D3d5c8)*D3d5c0 - exp(neg(float(F39f64*t0*t0)*float(F39f64*t0*t0))*D3d5b8)*D3d5b0)) - exp(neg(float(float(float(tempoReg) - F3d580)*float(float(tempoReg) - F3d580))*float(float(float(tempoReg) - F3d580)*float(float(tempoReg) - F3d580)))*D3d578)*D3d570 + D3d568)"
+]
+],
+"32": [
+[
+"value",
+"trunc(float(z9)*D3d560 - (float(z46)*D3d558 + float(z28)*D3d550) + float(corrSame)*D3d548 - float(trans9)*D3d540 - float(z42)*D3d538 - float(chordVariety)*D3d530 - float(decayB)*D3d528 - float(z32)*D3d520 - float(majorRatio)*D3d518 + float(z12)*D3d510 + float(z1)*D3d508 + float(z58)*D3d500 + float(z22)*D3d4f8 - float(deg4)*D3d4f0 + float(deg0)*D3d4e8 + float(z57)*D3d4e0 - float(z21)*D3d4d8 - float(z60)*D3d4d0 - float(z45)*D3d4c8 + float(z23)*D3d4c0 - float(z11)*D3d4b8 + D3d4b0)"
+]
+],
+"33": [
+[
+"value",
+"trunc(float(z17)*D3d4a8 - float(trans7)*D3d4a0 + float(deg2)*D3d498 + float(z25)*D3d490 - float(z55)*D3d488 + float(deg5)*D3d480 - float(z1)*D3d478 - float(trans8)*D3d470 - float(z62)*D3d468 + float(z60)*D3d460 - float(keyClarity)*D3d458 + float(trans0)*D3d450 - float(tempoReg)*D3d448 + D3d440)"
+]
+],
+"34": [
+[
+"value",
+"trunc(float(z58)*D3d438 - (float(z22)*D3d430 + float(z61)*D3d428 + float(decayB)*D3d420) + float(trans6)*D3d418 + float(lowMid)*D3d410 + float(z44)*D3d408 + float(z57)*D3d400 + float(z54)*D3d3f8 - float(z48)*D3d3f0 + float(z15)*D3d3e8 - float(z12)*D3d3e0 - float(z30)*D3d3d8 + float(trans3)*D3d3d0 - float(trans0)*D3d3c8 + float(levelVar)*D3d3c0 + D3d3b8)"
+]
+],
+"35": [
+[
+"value",
+"trunc(exp(neg(float(float(float(trans6) - F3d600)*float(float(trans6) - F3d600))*float(float(float(trans6) - F3d600)*float(float(trans6) - F3d600)))*D3d348)*D3d340 + (exp(neg(float(float(float(trans8) - F3d360)*float(float(trans8) - F3d360) + float(float(float(trans5) - F3d364)*float(float(trans5) - F3d364)))*float(float(float(trans8) - F3d360)*float(float(trans8) - F3d360) + float(float(float(trans5) - F3d364)*float(float(trans5) - F3d364))))*D3d358)*D3d350 + (float(z62)*D3d3b0 + float(z37)*D3d3a8 + float(z23)*D3d3a0 - float(z21)*D3d398 + float(deg1)*D3d390 - float(majorRatio)*D3d388 + float(z6)*D3d380 + float(deg4)*D3d378 - exp(neg(float(float(float(z38) - F3dc00)*float(float(z38) - F3dc00))*float(float(float(z38) - F3dc00)*float(float(z38) - F3dc00)))*D3d370)*D3d368)) - exp(neg(float(float(float(z22) - F3d338)*float(float(z22) - F3d338))*float(float(float(z22) - F3d338)*float(float(z22) - F3d338)))*D3da50)*D3d330 + D3d328)"
+]
+],
+"36": [
+[
+"value",
+"trunc(((float(z16)*D3b0b8 + float(z0)*D3b0b0 - float(z12)*D3b0a8 + float(peakHeight)*D3b0a0 - float(z23)*D3b098 + float(z30)*D3b090 + float(z10)*D3b088 - float(tempoReg)*D3b080 + float(trans8)*D3b078 + float(z6)*D3b748 - float(z40)*D3b8a0 - float(z31)*D3b070 + float(z28)*D3b068 - float(deg1)*D3b060 - float(z24)*D3b058 + float(trans1)*D3b050 - float(z25)*D3b4f0 - float(z15)*D3b048 + float(z29)*D3b040 + float(chordClarity)*D3b038 - float(z52)*D3b030 + float(z5)*D3b028 + float(corrShift)*D3b520 + float(z9)*D3b020 + float(z20)*D3b018 + float(peakSharp)*D3b010 + float(z17)*D3b008 - float(deg3)*D3b000 + float(corrSame)*D3aff8 - float(deg5)*D3b180 - float(z55)*D3aff0 + float(z50)*D3afe8 + float(z56)*D3afe0 + float(tempoSpread)*D3afd8 - float(z18)*D3afd0 - float(z21)*D3afc8 + float(z38)*D3afc0 - float(z2)*D3afb8 - float(z8)*D3afb0 + float(z27)*D3b8d0 - float(z26)*D3afa8 - float(levelVar)*D3afa0 - float(z59)*D3af98 - float(fluxBalance)*D3af90 + float(z3)*D39f68 + float(z33)*D3af88 - float(trans9)*D3af80 + float(keyClarity)*D3af78 - float(z11)*D3af70 - float(trans3)*D3af68 - float(trans6)*D3af60 + float(peakCount)*D3af58 + float(z61)*D3af50 + float(z57)*D3b580 + float(z63)*D3af48 + float(z44)*D3af40 + float(z47)*D3af38 + float(lowMid)*D3af30 + float(z32)*D3af28 + float(z13)*D3af20 - float(z49)*D3af18 + float(z54)*D3af10 - float(z34)*D3af08 - float(z60)*D3af00 - float(highMid)*D3aef8 - float(chordVariety)*D3aef0 - float(z39)*D3aee8 + float(trans0)*D3b718 - float(trans7)*D3aee0 + float(z53)*D3aed8 - float(z22)*D3aed0 + float(z43)*D3aec8 - float(z4)*D3aec0 - float(deg0)*D3aeb8 - float(valleyB)*D3aeb0 + float(z14)*D3aea8 - float(z42)*D3aea0 + float(trans5)*D3b560 - float(deg2)*D3ae98 - float(trans4)*D3b720 + (float(z19) + float(z35))*D39f68 + float(trans2)*D3ae90 - float(z46)*D3ae88 - float(deg4)*D3ae80 - float(z41)*D3ae78 + float(z36)*D3ae70 + float(z7)*D3ae68 - float(z62)*D3ae60 - float(z37)*D3ae58 + float(z58)*D3ae50 + float(z51)*D39f68 - float(majorRatio)*D3ae48 - float(decayB)*D3ae40 - float(z48)*D3ae38 + float(constB)*D39f68 - float(z45)*D3ae30 + float(z1)*D3ae28 + D3ae20 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"37": [
+[
+"value",
+"trunc(((float(z44)*D3b5f8 - float(z14)*D3b1a8 + float(z1)*D3b1a0 - float(z41)*D3b198 - float(z25)*D3b190 + float(z61)*D3b188 - float(z31)*D3b180 - float(deg4)*D3b178 - float(z4)*D3b170 - float(z47)*D3b168 + float(z46)*D3b160 + float(z15)*D3b158 - float(deg3)*D3b150 - float(trans4)*D3b8d0 + float(z12)*D3b148 - float(z45)*D3b140 - float(z29)*D3b138 - float(majorRatio)*D3b130 - float(z48)*D3b128 + float(trans1)*D3b120 - float(highMid)*D3b118 + float(z21)*D3b110 - float(chordClarity)*D3b108 - float(trans6)*D3b100 + float(z49)*D3b0f8 - float(z10)*D3b0f0 + float(peakCount)*D3b0e8 + float(chordVariety)*D3b0e0 - float(deg1)*D3b0d8 - float(z9)*D3b0d0 + float(z32)*D3b0c8 + D3b0c0 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"38": [
+[
+"value",
+"trunc(((float(z13)*D3b918 + float(z6)*D3b910 - float(z18)*D3b908 + float(tempoReg)*D3b900 + float(z56)*D3b8f8 + float(z21)*D3b8f0 - float(deg5)*D3b8e8 + float(z17)*D3b8e0 - float(tempoSpread)*D3b8d8 - float(trans3)*D3b8d0 - float(z47)*D3b8c8 + float(z32)*D3b8c0 + float(z27)*D3b8b8 + float(z36)*D3b8b0 - float(z8)*D3b8a8 - float(z55)*D3b8a0 - float(deg2)*D3b898 + float(peakCount)*D3b890 - float(z4)*D3b888 - float(z25)*D3b880 - float(z63)*D3b878 - float(trans9)*D3b870 - float(lowMid)*D3b868 + float(z31)*D3b860 + float(z58)*D3b858 + float(trans0)*D3b850 - float(keyClarity)*D3b848 + float(z15)*D3b840 + float(z61)*D3b838 + float(z9)*D3b830 - float(corrSame)*D3b828 - float(z7)*D3b820 + float(z12)*D3b818 + float(decayB)*D3b810 + float(z11)*D3b808 - float(trans6)*D3b800 - float(z44)*D3b7f8 - float(deg1)*D3b7f0 - float(levelVar)*D3b7e8 - float(trans7)*D3b7e0 - float(z50)*D3b7d8 + float(z53)*D3b7d0 + float(z33)*D3b7c8 - float(z38)*D3b7c0 - float(z14)*D3b7b8 + float(chordVariety)*D3b7b0 + float(z3)*D39f68 + float(z34)*D3b7a8 - float(z28)*D3b7a0 + float(corrShift)*D3b798 - float(z37)*D3b790 - float(z54)*D3b788 + float(valleyB)*D3b780 - float(majorRatio)*D3b778 + float(z26)*D3b770 - float(z49)*D3b768 + float(z2)*D3b760 + float(z23)*D3b758 - float(trans2)*D3b7a8 - float(chordClarity)*D3b750 + float(z46)*D3b748 - float(z60)*D3b740 + float(trans1)*D3b738 - float(z30)*D3b730 + float(z42)*D3b728 - float(z48)*D3b720 + float(trans5)*D3b718 - float(z45)*D3b710 - float(z22)*D3b708 - float(z59)*D3b700 - float(peakHeight)*D3b6f8 - float(peakSharp)*D3b6f0 + float(z20)*D3b6e8 - float(deg4)*D3b6e0 + float(z62)*D3b6d8 - float(deg0)*D3b6d0 - float(deg3)*D3b6c8 - float(z24)*D3b6c0 + float(highMid)*D3b6b8 + float(z5)*D3b6b0 + float(z57)*D3b6a8 + float(z19)*D39f68 - float(z0)*D3b6a0 + float(z35)*D39f68 - float(fluxBalance)*D3b698 + float(z43)*D3b690 + float(z39)*D3b688 + float(z40)*D3b680 - float(z41)*D3b678 - float(z29)*D3b670 - float(trans8)*D3b698 + float(z51)*D39f68 - float(z52)*D3b668 + float(z16)*D3b660 + float(trans4)*D3b658 - float(z10)*D3b650 - float(z1)*D3bc20 + float(constB)*D39f68 - D3b648 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"39": [
+[
+"value",
+"trunc(exp(neg(float(float(float(z14) - F3d178)*float(float(z14) - F3d178))*float(float(float(z14) - F3d178)*float(float(z14) - F3d178)))*D3d170)*D3d168 + (exp(neg(float(float(float(z25) - F3d190)*float(float(z25) - F3d190))*float(float(float(z25) - F3d190)*float(float(z25) - F3d190)))*D3d188)*D3d180 + (exp(neg(float(float(float(trans0) - F3d360)*float(float(trans0) - F3d360))*float(float(float(trans0) - F3d360)*float(float(trans0) - F3d360)))*D3d1a0)*D3d198 + (exp(neg(float(float(float(z27) - F3d1b8)*float(float(z27) - F3d1b8) + float(float(float(z18) - F3db00)*float(float(z18) - F3db00)))*float(float(float(z27) - F3d1b8)*float(float(z27) - F3d1b8) + float(float(float(z18) - F3db00)*float(float(z18) - F3db00))))*D3d1b0)*D3d1a8 + (exp(neg(float(float(float(lowMid) - F3d1e8)*float(float(lowMid) - F3d1e8))*float(float(float(lowMid) - F3d1e8)*float(float(lowMid) - F3d1e8)))*D3d1e0)*D3d1d8 + (exp(neg(float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8))*float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8)))*D3d250)*D3d248 + (exp(neg(float(float(float(peakHeight) - F3d580)*float(float(peakHeight) - F3d580))*float(float(float(peakHeight) - F3d580)*float(float(peakHeight) - F3d580)))*D3d260)*D3d258 + (exp(neg(float(float(float(fluxBalance) - F3d278)*float(float(fluxBalance) - F3d278))*float(float(float(fluxBalance) - F3d278)*float(float(fluxBalance) - F3d278)))*D3d270)*D3d268 + (float(trans5)*D3d320 + float(tempoSpread)*D3d318 - float(z13)*D3d310 - float(z40)*D3d308 - float(z18)*D3d300 + float(z52)*D3d2f8 + float(z16)*D3d2f0 + float(z8)*D3d2e8 - float(z29)*D3d2e0 + float(trans1)*D3d2d8 - float(z30)*D3d2d0 + float(z14)*D3d2c8 + float(corrSame)*D3d2c0 + float(peakHeight)*D3d2b8 - float(peakCount)*D3d2b0 - float(z60)*D3d2a8 - exp(neg(float(float(float(z45) - F3d630)*float(float(z45) - F3d630))*float(float(float(z45) - F3d630)*float(float(z45) - F3d630)))*D3d2a0)*D3d298 - exp(neg(float(float(float(corrShift) - F3d290)*float(float(corrShift) - F3d290))*float(float(float(corrShift) - F3d290)*float(float(corrShift) - F3d290)))*D3d288)*D3d280))) - exp(neg(float(float(float(z22) - F3d240)*float(float(z22) - F3d240))*float(float(float(z22) - F3d240)*float(float(z22) - F3d240)))*D3d238)*D3d230 - exp(neg(float(float(float(levelVar) - F3d228)*float(float(levelVar) - F3d228))*float(float(float(levelVar) - F3d228)*float(float(levelVar) - F3d228)))*D3d220)*D3d218 - exp(neg(float(float(float(chordClarity) - F3dbfc)*float(float(chordClarity) - F3dbfc) + float(float(float(highMid) - F3d364)*float(float(highMid) - F3d364) + float(float(float(z32) - F3d210)*float(float(z32) - F3d210))))*float(float(float(chordClarity) - F3dbfc)*float(float(chordClarity) - F3dbfc) + float(float(float(highMid) - F3d364)*float(float(highMid) - F3d364) + float(float(float(z32) - F3d210)*float(float(z32) - F3d210)))))*D3d208)*D3d200 - exp(neg(float(float(float(trans0) - F3db00)*float(float(trans0) - F3db00))*float(float(float(trans0) - F3db00)*float(float(trans0) - F3db00)))*D3d1f8)*D3d1f0) - exp(neg(float(float(float(z56) - F3d1d0)*float(float(z56) - F3d1d0))*float(float(float(z56) - F3d1d0)*float(float(z56) - F3d1d0)))*D3d1c8)*D3d1c0)))) + D3d160)"
+]
+],
+"40": [
+[
+"value",
+"trunc(((float(z25)*D3ab58 - float(z61)*D3ab50 - float(tempoSpread)*D3ab48 - float(z47)*D3ab40 - float(z44)*D3ab38 - float(corrShift)*D3ab30 + float(z21)*D3ab28 - float(chordClarity)*D3ab20 - float(z40)*D3ab18 - float(trans9)*D3ab10 - float(deg1)*D3b670 - float(z58)*D3ab08 - float(z50)*D3ab00 - float(tempoReg)*D3aaf8 + float(deg3)*D3ae50 + float(z9)*D3aaf0 + float(z17)*D3aae8 + float(z2)*D3aae0 - float(z33)*D3aad8 - float(deg0)*D3aad0 - float(z27)*D3aac8 - float(z62)*D3aac0 + float(z54)*D3b7a8 - float(trans5)*D3aab8 + float(z20)*D3aab0 - float(z5)*D3aaa8 + float(highMid)*D3aaa0 + float(deg4)*D3aa98 - float(z24)*D3aff0 - float(z28)*D3aa90 + float(z8)*D3aa88 + float(trans8)*D3b8c8 - float(trans7)*D3b740 - float(trans6)*D3aa80 + float(z23)*D3aa78 - float(fluxBalance)*D3aa70 + float(z48)*D3aa68 + float(z34)*D3b6e0 + float(z42)*D3aa60 + float(keyClarity)*D3aa58 - float(z7)*D3aa50 - float(lowMid)*D3aa48 + float(z26)*D3aa40 + float(z15)*D3aa38 - float(trans0)*D3b7e8 - float(z32)*D3aa30 + float(z3)*D39f68 + float(z41)*D3aa28 + float(z16)*D3aa20 + float(trans4)*D3aa18 - float(peakHeight)*D3af58 + float(z46)*D3aa10 - float(z43)*D3aa08 - float(z11)*D3aa00 + float(z12)*D3a9f8 - float(trans1)*D3a9f0 + float(z45)*D3a9e8 + float(valleyB)*D3a9e0 - float(z4)*D3a9d8 + float(decayB)*D3a9d0 + float(z18)*D3a9c8 - float(z31)*D3a9c0 - float(chordVariety)*D3a9b8 - float(majorRatio)*D3b580 + float(z6)*D3a9b0 + float(z29)*D3a9a8 - float(z56)*D3b008 - float(z10)*D3a9a0 - float(deg5)*D3aae8 + float(z30)*D3a998 - float(z14)*D3a990 - float(z49)*D3aa90 - float(peakCount)*D3a988 - float(deg2)*D3aa68 - float(z0)*D3a980 + float(z57)*D3a978 + float(z59)*D3ae50 - float(z38)*D3a970 + float(corrSame)*D3a968 - float(z53)*D3a960 + (float(z19) + float(z35))*D39f68 + float(z63)*D3a958 + float(z60)*D3a950 + float(peakSharp)*D3a948 + float(z39)*D3a940 - float(trans2)*D3aaa0 + float(z1)*D3a938 - float(z13)*D3a930 + float(z51)*D39f68 + float(trans3)*D3a928 - float(levelVar)*D3a920 + float(z36)*D3a918 - float(z22)*D3a910 + float(constB)*D39f68 + float(z37)*D3acf8 - float(z52)*D3a908 - float(z55)*D3a900 - D3a8f8 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"41": [
+[
+"value",
+"trunc(float(z57)*D3d158 - (float(z11)*D3d150 + float(z30)*D3d148) - float(z20)*D3d140 - float(z44)*D3d138 + float(z26)*D3d130 - float(z12)*D3d128 - float(z0)*D3d120 - float(decayB)*D3d118 + float(z50)*D3d110 - float(z36)*D3d108 + float(z23)*D3d100 - float(tempoReg)*D3d0f8 - float(trans4)*D3d0f0 + float(z52)*D3d0e8 - float(z7)*D3d0e0 + float(z6)*D3d0d8 + float(keyClarity)*D3d0d0 - float(trans0)*D3d0c8 + float(z10)*D3d0c0 - float(chordVariety)*D3d0b8 - float(z27)*D3d0b0 + float(z46)*D3d0a8 + D3d0a0)"
+]
+],
+"42": [
+[
+"value",
+"trunc(float(deg0)*D3d098 - float(trans7)*D3d090 + float(z60)*D3d088 + float(z7)*D3d080 - float(z61)*D3d078 - float(z50)*D3d070 + float(z56)*D3d068 - float(z37)*D3d060 - float(z31)*D3d058 + float(z30)*D3d050 + float(z26)*D3d048 + float(peakHeight)*D3d040 + float(peakSharp)*D3d038 + float(decayB)*D3d030 + float(z22)*D3d028 - float(z16)*D3d020 + float(highMid)*D3d018 - float(z32)*D3d010 - float(z11)*D3d008 + float(trans5)*D3d000 - float(trans2)*D3cff8 + float(z59)*D3cff0 + float(z48)*D3cfe8 - float(z17)*D3cfe0 + float(lowMid)*D3cfd8 + float(levelVar)*D3cfd0 + float(corrSame)*D3cfc8 - float(z39)*D3cfc0 + float(keyClarity)*D3cfb8 + float(z15)*D3cfb0 + float(corrShift)*D3cfa8 - float(z44)*D3cfa0 + float(z4)*D3cf98 - D3cf90)"
+]
+],
+"43": [
+[
+"value",
+"trunc(float(z14)*D3cf88 - (float(z63)*D3cf80 + float(decayB)*D3cf78 + float(chordVariety)*D3cf70) - float(z0)*D3cf68 + float(deg3)*D3cf60 - float(z31)*D3cf58 + float(z29)*D3cf50 - float(z4)*D3cf48 + float(z49)*D3cf40 + float(z58)*D3cf38 + float(z62)*D3cf30 + float(levelVar)*D3cf28 - float(z54)*D3cf20 + float(z24)*D3cf18 - float(z20)*D3cf10 + float(deg0)*D3cf08 + float(lowMid)*D3cf00 - float(z56)*D3cef8 - float(z42)*D3cef0 - float(z26)*D3cee8 - float(valleyB)*D3cee0 + float(z50)*D3ced8 + float(trans5)*D3ced0 + float(z17)*D3cec8 + float(z3)*F39f60 + float(z43)*D3cec0 + float(z28)*D3ceb8 + float(keyClarity)*D3ceb0 + float(z23)*D3cea8 - float(z7)*D3cea0 - float(z16)*D3ce98 - float(z15)*D3ce90 + D3ce88)"
+]
+],
+"44": [
+[
+"value",
+"trunc(float(z61)*D3ce80 + float(z53)*D3ce78 + float(z7)*D3ce70 - float(z52)*D3ce68 - float(corrShift)*D3ce60 + float(decayB)*D3ce58 - float(z56)*D3ce50 + float(z63)*D3ce48 + float(z4)*D3ce40 + float(z42)*D3ce38 + float(tempoSpread)*D3ce30 + float(fluxBalance)*D3ce28 - float(z14)*D3ce20 - float(trans1)*D3ce18 - float(z60)*D3ce10 - float(z41)*D3ce08 + float(z26)*D3ce00 + float(trans6)*D3cdf8 + float(z18)*D3cdf0 + float(trans5)*D3cde8 + float(constB)*F39f60 - float(z28)*D3cde0 + float(trans9)*D3cdd8 - float(trans4)*D3cdd0 - float(z44)*D3cdc8 - float(z21)*D3cdc0 + float(z15)*D3cdb8 - float(chordClarity)*D3cdb0 + float(trans3)*D3cda8 + D3cda0)"
+]
+],
+"45": [
+[
+"value",
+"trunc(float(tempoSpread)*D3cd98 - float(z24)*D3cd90 - float(z14)*D3cd88 - float(corrSame)*D3cd80 + float(z12)*D3cd78 + float(z41)*D3cd70 + float(z40)*D3cd68 - float(z7)*D3cd60 - float(lowMid)*D3cd58 - float(deg2)*D3cd50 + float(z39)*D3cd48 + float(z37)*D3cd40 - float(z27)*D3cd38 - float(z26)*D3cd30 + float(z15)*D3cd28 - float(z2)*D3cd20 - float(trans0)*D3cd18 - float(z11)*D3cd10 + float(deg1)*D3cd08 - float(z55)*D3cd00 - float(z61)*D3ccf8 - float(z59)*D3ccf0 - float(z38)*D3cce8 + float(z9)*D3cce0 - float(z10)*D3ccd8 + float(z50)*D3ccd0 + float(z54)*D3ccc8 - float(z48)*D3ccc0 + float(z23)*D3ccb8 - float(peakSharp)*D3ccb0 + float(majorRatio)*D3cca8 + float(z49)*D3cca0 - float(peakHeight)*D3cc98 + float(z60)*D3cc90 + float(z53)*D3cc88 - float(z43)*D3cc80 + float(decayB)*D3cc78 - float(trans2)*D3cc70 + D3cc68)"
+]
+],
+"46": [
+[
+"value",
+"trunc(exp(neg(float(float(float(z46) - F3dbfc)*float(float(z46) - F3dbfc))*float(float(float(z46) - F3dbfc)*float(float(z46) - F3dbfc)))*D3cb28)*D3cb20 + (exp(neg(float(float(float(tempoSpread) - F3d228)*float(float(tempoSpread) - F3d228))*float(float(float(tempoSpread) - F3d228)*float(float(tempoSpread) - F3d228)))*D3cb38)*D3cb30 + (exp(neg(float(float(float(z59) - F3d210)*float(float(z59) - F3d210))*float(float(float(z59) - F3d210)*float(float(z59) - F3d210)))*D3cb48)*D3cb40 + (exp(neg(float(float(float(decayB) - F3d618)*float(float(decayB) - F3d618))*float(float(float(decayB) - F3d618)*float(float(decayB) - F3d618)))*D3d220)*D3cb50 + (exp(neg(float(float(float(z25) - F3cb68)*float(float(z25) - F3cb68))*float(float(float(z25) - F3cb68)*float(float(z25) - F3cb68)))*D3cb60)*D3cb58 + (exp(neg(float(float(float(z39) - F3db00)*float(float(z39) - F3db00))*float(float(float(z39) - F3db00)*float(float(z39) - F3db00)))*D3cb88)*D3cb80 + (exp(neg(float(float(float(lowMid) - F3d228)*float(float(lowMid) - F3d228))*float(float(float(lowMid) - F3d228)*float(float(lowMid) - F3d228)))*D3cc60)*D3cc58 + (float(z56)*D3cc50 - (float(z53)*D3cc48 + float(majorRatio)*D3cc40) + float(deg4)*D3cc38 + float(z2)*D3cc30 - float(z36)*D3cc28 - float(z23)*D3cc20 - float(tempoReg)*D3cc18 + float(z59)*D3cc10 - float(z15)*D3cc08 + float(z10)*D3cc00 - float(z1)*D3cbf8 + float(highMid)*D3cbf0 - float(chordClarity)*D3cbe8 - float(z50)*D3cbe0) + float(z29)*D3cbd8 + float(z14)*D3cbd0 + float(z7)*D3cbc8 + float(z0)*D3cbc0 + float(tempoSpread)*D3cbb8 + float(deg2)*D3cbb0 - exp(neg(float(float(float(z45) - F3d5e8)*float(float(z45) - F3d5e8) + float(float(float(trans2) - F3d210)*float(float(trans2) - F3d210)))*float(float(float(z45) - F3d5e8)*float(float(z45) - F3d5e8) + float(float(float(trans2) - F3d210)*float(float(trans2) - F3d210))))*D3d1f8)*D3cba8 - exp(neg(float(float(float(z45) - F3cba0)*float(float(z45) - F3cba0))*float(float(float(z45) - F3cba0)*float(float(z45) - F3cba0)))*D3cb98)*D3cb90) - exp(neg(float(float(float(z4) - F3d210)*float(float(z4) - F3d210))*float(float(float(z4) - F3d210)*float(float(z4) - F3d210)))*D3cb78)*D3cb70))))) + D3cb18)"
+]
+],
+"47": [
+[
+"value",
+"trunc(float(decayB)*D3cb10 - float(z21)*D3cb08 + float(z29)*D3cb00 - float(z14)*D3caf8 - float(z2)*D3caf0 - float(z31)*D3cae8 - float(z8)*D3cae0 + float(z56)*D3cad8 + float(chordVariety)*D3cad0 - float(z25)*D3cac8 + float(trans6)*D3cac0 + float(trans2)*D3cab8 + float(fluxBalance)*D3cab0 + float(z57)*D3caa8 + float(z24)*D3caa0 + float(z13)*D3ca98 + float(peakHeight)*D3ca90 + float(z37)*D3ca88 + float(trans5)*D3ca80 + float(valleyB)*D3ca78 - float(majorRatio)*D3ca70 + float(z62)*D3ca68 - float(z53)*D3ca60 + float(z15)*D3ca58 + float(z18)*D3ca50 + float(z51)*F39f60 - D3ca48)"
+]
+],
+"48": [
+[
+"value",
+"trunc(exp(neg(float(float(float(tempoReg) - F3d600)*float(float(tempoReg) - F3d600))*float(float(float(tempoReg) - F3d600)*float(float(tempoReg) - F3d600)))*D3c8c0)*D3c8b8 + (exp(neg(float(float(float(z4) - F3d1e8)*float(float(z4) - F3d1e8))*float(float(float(z4) - F3d1e8)*float(float(z4) - F3d1e8)))*D3cb28)*D3c948 + (exp(neg(float(float(float(tempoSpread) - F3d338)*float(float(tempoSpread) - F3d338))*float(float(float(tempoSpread) - F3d338)*float(float(tempoSpread) - F3d338)))*D3c958)*D3c950 + (exp(neg(float(float(float(z8) - F3d228)*float(float(z8) - F3d228))*float(float(float(z8) - F3d228)*float(float(z8) - F3d228)))*D3c968)*D3c960 + (exp(neg(float(float(float(highMid) - F3dbf8)*float(float(highMid) - F3dbf8))*float(float(float(highMid) - F3dbf8)*float(float(highMid) - F3dbf8)))*D3ca30)*D3ca28 + exp(neg(float(float(float(corrShift) - F3ca40)*float(float(corrShift) - F3ca40))*float(float(float(corrShift) - F3ca40)*float(float(corrShift) - F3ca40)))*D3cb78)*D3ca38 + (float(z11)*D3ca20 - float(z47)*D3ca18 - float(tempoReg)*D3ca10 + float(z59)*D3ca08 + float(z22)*D3ca00 - float(z20)*D3c9f8 + float(decayB)*D3c9f0 - float(z1)*D3c9e8 - float(z61)*D3c9e0 + float(z21)*D3c9d8 + float(z49)*D3c9d0 - float(z8)*D3c9c8) + float(z41)*D3c9c0 + float(z56)*D3c9b8 + float(z40)*D3c9b0 + float(z31)*D3c9a8 + float(highMid)*D3c9a0 - exp(neg(float(float(float(z61) - F3c998)*float(float(z61) - F3c998))*float(float(float(z61) - F3c998)*float(float(z61) - F3c998)))*D3c990)*D3c988 - exp(neg(float(float(float(z32) - F3c980)*float(float(z32) - F3c980))*float(float(float(z32) - F3c980)*float(float(z32) - F3c980)))*D3c978)*D3c970))) - exp(neg(float(float(float(trans4) - F3c940)*float(float(trans4) - F3c940))*float(float(float(trans4) - F3c940)*float(float(trans4) - F3c940)))*D3c938)*D3c930 - exp(neg(float(float(float(z58) - F3d5d0)*float(float(z58) - F3d5d0))*float(float(float(z58) - F3d5d0)*float(float(z58) - F3d5d0)))*D3c928)*D3c920 - exp(neg(float(float(float(levelVar) - F3d1e8)*float(float(levelVar) - F3d1e8))*float(float(float(levelVar) - F3d1e8)*float(float(levelVar) - F3d1e8)))*D3c918)*D3c910 - exp(neg(float(float(float(z9) - F3c908)*float(float(z9) - F3c908))*float(float(float(z9) - F3c908)*float(float(z9) - F3c908)))*D3c900)*D3c8f8 - exp(neg(float(float(float(z32) - F3c8f0)*float(float(z32) - F3c8f0))*float(float(float(z32) - F3c8f0)*float(float(z32) - F3c8f0)))*D3c8e8)*D3c8e0 - exp(neg(float(float(float(chordClarity) - F3c8d8)*float(float(chordClarity) - F3c8d8))*float(float(float(chordClarity) - F3c8d8)*float(float(chordClarity) - F3c8d8)))*D3c8d0)*D3c8c8) + D3c8b0)"
+]
+],
+"49": [
+[
+"value",
+"trunc(exp(neg(float(float(float(z6) - F3d5a8)*float(float(z6) - F3d5a8))*float(float(float(z6) - F3d5a8)*float(float(z6) - F3d5a8)))*D3c7a8)*D3c7a0 + (exp(neg(float(float(float(highMid) - F3dbfc)*float(float(highMid) - F3dbfc))*float(float(float(highMid) - F3dbfc)*float(float(highMid) - F3dbfc)))*D3c7b8)*D3c7b0 + (exp(neg(float(float(float(z56) - F3d364)*float(float(z56) - F3d364))*float(float(float(z56) - F3d364)*float(float(z56) - F3d364)))*D3c7d8)*D3c7d0 + (float(z45)*D3c8a8 - float(z18)*D3c8a0 - float(z61)*D3c898 - float(z2)*D3c890 + float(z59)*D3c888 + float(trans0)*D3c880 + float(z57)*D3c878 + float(z54)*D3c870 - float(z48)*D3c868 - float(z24)*D3c860 + float(z44)*D3c858 - float(z42)*D3c850 + float(z17)*D3c848 + float(z33)*D3c840 + float(z36)*D3c838 + float(z8)*D3c830 + float(peakCount)*D3c828 + float(chordClarity)*D3c820 - float(z14)*D3c818 - float(z10)*D3c810 - float(chordVariety)*D3c808 - exp(neg(float(float(float(trans1) - F3d338)*float(float(trans1) - F3d338))*float(float(float(trans1) - F3d338)*float(float(trans1) - F3d338)))*D3c800)*D3c7f8 - exp(neg(float(float(float(z48) - F3c7f0)*float(float(z48) - F3c7f0))*float(float(float(z48) - F3c7f0)*float(float(z48) - F3c7f0)))*D3c7e8)*D3c7e0) - exp(neg(float(float(float(z36) - F3d5a8)*float(float(z36) - F3d5a8))*float(float(float(z36) - F3d5a8)*float(float(z36) - F3d5a8)))*D3c7c8)*D3c7c0)) + D3c798)"
+]
+],
+"50": [
+[
+"value",
+"trunc(float(z11)*D3c790 - float(decayB)*D3c788 + float(trans3)*D3c780 - float(z31)*D3c778 + float(z9)*D3c770 - float(trans0)*D3c768 - float(deg3)*D3c760 - float(z58)*D3c758 - float(z5)*D3c750 + float(highMid)*D3c748 - float(trans9)*D3c740 + float(trans7)*D3c738 + float(z34)*D3c730 - float(z4)*D3c728 + float(chordClarity)*D3c720 - float(trans5)*D3c718 + float(trans2)*D3c710 + float(z44)*D3c708 + float(z37)*D3c700 - float(z21)*D3c6f8 - float(z12)*D3c6f0 - float(z33)*D3c6e8 - float(valleyB)*D3c6e0 - float(trans4)*D3c6d8 + float(z62)*D3c6d0 - float(z14)*D3c6c8 + float(z55)*D3c6c0 + float(tempoSpread)*D3c6b8 + float(z2)*D3c6b0 - float(lowMid)*D3c6a8 + D3c6a0)"
+]
+],
+"51": [
+[
+"value",
+"trunc(exp(neg(float(float(float(trans5) - F3d190)*float(float(trans5) - F3d190))*float(float(float(trans5) - F3d190)*float(float(trans5) - F3d190)))*D3cb88)*D3c698 + (float(z13)*D3c690 - float(z37)*D3c688 + float(fluxBalance)*D3c680 - float(z26)*D3c678 + float(valleyB)*D3c670 - float(z54)*D3c668 - float(z33)*D3c660 + float(z32)*D3c658 + float(z12)*D3c650 - float(z4)*D3c648 - float(z63)*D3c640 - float(z57)*D3c638 + float(z34)*D3c630 + float(z43)*D3c628 - float(highMid)*D3c620 + float(z61)*D3c618 - float(z0)*D3c610 + float(z23)*D3c608 + float(constB)*F39f60 - float(deg0)*D3c600) - exp(neg(float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8))*float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8)))*D3c5f8)*D3c5f0 + D3c5e8)"
+]
+],
+"52": [
+[
+"value",
+"trunc(float(z41)*D3c5e0 - float(z48)*D3c5d8 + float(z5)*D3c5d0 + float(z34)*D3c5c8 + float(z43)*D3c5c0 + float(z27)*D3c5b8 + float(z9)*D3c5b0 + float(z21)*D3c5a8 - float(lowMid)*D3c5a0 - float(corrShift)*D3c598 + float(z54)*D3c590 + float(trans1)*D3c588 + float(z56)*D3c580 + float(z57)*D3c578 - float(z47)*D3c570 - float(z1)*D3c568 + float(z62)*D3c560 + float(highMid)*D3c558 + float(z55)*D3c550 - float(z53)*D3c548 + float(z12)*D3c540 - float(z6)*D3c538 + float(z2)*D3c530 + float(z4)*D3c528 - float(decayB)*D3c520 + float(tempoSpread)*D3c518 - float(peakCount)*D3c510 - float(peakSharp)*D3c508 - float(z39)*D3c500 - float(z18)*D3c4f8 - float(trans8)*D3c4f0 - float(z63)*D3c4e8 + float(z15)*D3c4e0 + float(z0)*D3c4d8 + float(corrSame)*D3c4d0 + D3c4c8)"
+]
+],
+"53": [
+[
+"value",
+"trunc(exp(neg(float(float(float(z28) - F3db00)*float(float(z28) - F3db00))*float(float(float(z28) - F3db00)*float(float(z28) - F3db00)))*D3c380)*D3c378 + (exp(neg(float(float(float(z40) - F3c398)*float(float(z40) - F3c398) + float(float(float(trans9) - F3c39c)*float(float(trans9) - F3c39c)))*float(float(float(z40) - F3c398)*float(float(z40) - F3c398) + float(float(float(trans9) - F3c39c)*float(float(trans9) - F3c39c))))*D3c390)*D3c388 + (exp(neg(float(float(float(z61) - F3dc00)*float(float(z61) - F3dc00) + float(float(float(z46) - F3c8f0)*float(float(z46) - F3c8f0)))*float(float(float(z61) - F3dc00)*float(float(z61) - F3dc00) + float(float(float(z46) - F3c8f0)*float(float(z46) - F3c8f0))))*D3c3a8)*D3c3a0 + (exp(neg(float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8))*float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8)))*D3c3e8)*D3c3e0 + (exp(neg(float(float(float(trans2) - F3c4b0)*float(float(trans2) - F3c4b0) + float(float(float(z2) - F3d240)*float(float(z2) - F3d240)))*float(float(float(trans2) - F3c4b0)*float(float(trans2) - F3c4b0) + float(float(float(z2) - F3d240)*float(float(z2) - F3d240))))*D3c4a8)*D3c4a0 + exp(float(float(float(float(deg4) - F3d1d0)*float(float(deg4) - F3d1d0))*float(float(float(deg4) - F3d1d0)*float(float(deg4) - F3d1d0))*F3c4c0))*D3c4b8 + (float(z28)*D3c498 - (float(z60)*D3c490 + float(chordClarity)*D3c488) + float(z52)*D3c480 - float(z49)*D3c478 + float(z13)*D3c470 - float(decayB)*D3c468 - float(z34)*D3c460 - float(z9)*D3c458 + float(deg3)*D3c450 + float(lowMid)*D3c448 - float(z32)*D3c440 + float(z33)*D3c438 + float(deg4)*D3c430 + float(z22)*D3c428 - float(z15)*D3c420) + float(z25)*D3c418 - exp(neg(float(float(float(fluxBalance) - F3c410)*float(float(fluxBalance) - F3c410))*float(float(float(fluxBalance) - F3c410)*float(float(fluxBalance) - F3c410)))*D3c408)*D3c400 - exp(neg(float(float(float(tempoReg) - F3d190)*float(float(tempoReg) - F3d190))*float(float(float(tempoReg) - F3d190)*float(float(tempoReg) - F3d190)))*D3c3f8)*D3c3f0) - exp(neg(float(float(float(peakHeight) - F3d210)*float(float(peakHeight) - F3d210))*float(float(float(peakHeight) - F3d210)*float(float(peakHeight) - F3d210)))*D3c3d8)*D3c3d0 - exp(neg(float(float(float(deg0) - F3c8f0)*float(float(deg0) - F3c8f0))*float(float(float(deg0) - F3c8f0)*float(float(deg0) - F3c8f0)))*D3c3c8)*D3c3c0 - exp(neg(float(float(float(z47) - F3c3b8)*float(float(z47) - F3c3b8))*float(float(float(z47) - F3c3b8)*float(float(z47) - F3c3b8)))*D3d370)*D3c3b0))) - exp(neg(float(float(float(z26) - F3d1b8)*float(float(z26) - F3d1b8) + float(float(float(z9) - F3d6f0)*float(float(z9) - F3d6f0)))*float(float(float(z26) - F3d1b8)*float(float(z26) - F3d1b8) + float(float(float(z9) - F3d6f0)*float(float(z9) - F3d6f0))))*D3c370)*D3c368 + D3c360)"
+]
+],
+"54": [
+[
+"value",
+"trunc(exp(neg(float(float(float(tempoSpread) - F3d360)*float(float(tempoSpread) - F3d360))*float(float(float(tempoSpread) - F3d360)*float(float(tempoSpread) - F3d360)))*D3da70)*D3c218 + (exp(neg(float(float(float(z38) - F3db00)*float(float(z38) - F3db00))*float(float(float(z38) - F3db00)*float(float(z38) - F3db00)))*D3c238)*D3c230 + (exp(neg(float(float(float(z20) - F3c268)*float(float(z20) - F3c268))*float(float(float(z20) - F3c268)*float(float(z20) - F3c268)))*D3c7d8)*D3c260 + (exp(neg(float(float(float(fluxBalance) - F3d360)*float(float(fluxBalance) - F3d360) + float(float(float(z54) - F3c358)*float(float(z54) - F3c358)))*float(float(float(fluxBalance) - F3d360)*float(float(fluxBalance) - F3d360) + float(float(float(z54) - F3c358)*float(float(z54) - F3c358))))*D3d5e0)*D3c350 + (float(z49)*D3c348 + float(z47)*D3c340 - float(z1)*D3c338 + float(chordVariety)*D3c330 - float(trans9)*D3c328 - float(decayB)*D3c320 + float(majorRatio)*D3c318 - float(deg0)*D3c310 + float(z16)*D3c308 - float(trans0)*D3c300 - float(z33)*D3c2f8 - float(z20)*D3c2f0 - float(z11)*D3c2e8 + float(z50)*D3c2e0 - float(z31)*D3c2d8 + float(z24)*D3c2d0 - float(z18)*D3c2c8 + float(z32)*D3c2c0 + float(z61)*D3c2b8 - float(z26)*D3c2b0 - float(z44)*D3c2a8 + float(deg1)*D3c2a0 - float(z37)*D3c298) - exp(neg(float(float(float(z42) - F3c290)*float(float(z42) - F3c290))*float(float(float(z42) - F3c290)*float(float(z42) - F3c290)))*D3c288)*D3c280 - exp(neg(float(float(float(z12) - F3d210)*float(float(z12) - F3d210))*float(float(float(z12) - F3d210)*float(float(z12) - F3d210)))*D3c278)*D3c270) - exp(neg(float(float(float(fluxBalance) - F3c7f0)*float(float(fluxBalance) - F3c7f0) + float(float(float(z11) - F3d190)*float(float(z11) - F3d190)))*float(float(float(fluxBalance) - F3c7f0)*float(float(fluxBalance) - F3c7f0) + float(float(float(z11) - F3d190)*float(float(z11) - F3d190))))*D3c258)*D3c250 - exp(neg(float(float(float(z53) - F3c940)*float(float(z53) - F3c940))*float(float(float(z53) - F3c940)*float(float(z53) - F3c940)))*D3c248)*D3c240) - exp(neg(float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8))*float(float(float(z4) - F3d5a8)*float(float(z4) - F3d5a8)))*D3c228)*D3c220) + D3c210)"
+]
+],
+"55": [
+[
+"value",
+"trunc(float(z29)*D3c208 - float(trans0)*D3c200 + float(z18)*D3c1f8 + float(z2)*D3c1f0 + float(z4)*D3c1e8 - float(tempoSpread)*D3c1e0 + float(z5)*D3c1d8 + float(trans6)*D3c1d0 - exp(neg(float(float(float(z48) - F3dc00)*float(float(z48) - F3dc00))*float(float(float(z48) - F3dc00)*float(float(z48) - F3dc00)))*D3c1c8)*D3c1c0 - exp(neg(float(float(float(z39) - F3c1b8)*float(float(z39) - F3c1b8))*float(float(float(z39) - F3c1b8)*float(float(z39) - F3c1b8)))*D3c1b0)*D3c1a8 - exp(neg(float(float(float(z17) - F3c4b0)*float(float(z17) - F3c4b0))*float(float(float(z17) - F3c4b0)*float(float(z17) - F3c4b0)))*D3c1a0)*D3c198 - exp(neg(float(float(float(z2) - F3c940)*float(float(z2) - F3c940))*float(float(float(z2) - F3c940)*float(float(z2) - F3c940)))*D3c918)*D3c190 - exp(neg(float(float(float(z60) - F3c410)*float(float(z60) - F3c410))*float(float(float(z60) - F3c410)*float(float(z60) - F3c410)))*D3c188)*D3c180 + D3c178)"
+]
+],
+"56": [
+[
+"value",
+"trunc(exp(neg(float(float(float(z53) - F3d178)*float(float(z53) - F3d178))*float(float(float(z53) - F3d178)*float(float(z53) - F3d178)))*D3bff0)*D3bfe8 + (exp(neg(float(float(float(z45) - F3c008)*float(float(z45) - F3c008) + float(float(float(z38) - F3d5a8)*float(float(z38) - F3d5a8)))*float(float(float(z45) - F3c008)*float(float(z45) - F3c008) + float(float(float(z38) - F3d5a8)*float(float(z38) - F3d5a8))))*D3c000)*D3bff8 + (exp(neg(float(float(float(trans5) - F3c4b0)*float(float(trans5) - F3c4b0) + float(float(float(deg5) - F3d5d0)*float(float(deg5) - F3d5d0)))*float(float(float(trans5) - F3c4b0)*float(float(trans5) - F3c4b0) + float(float(float(deg5) - F3d5d0)*float(float(deg5) - F3d5d0))))*D3c018)*D3c010 + (exp(neg(float(float(float(tempoReg) - F3c8f0)*float(float(tempoReg) - F3c8f0))*float(float(float(tempoReg) - F3c8f0)*float(float(tempoReg) - F3c8f0)))*D3c050)*D3c048 + (exp(neg(float(float(float(z8) - F3c078)*float(float(z8) - F3c078) + float(float(float(deg1) - F3c07c)*float(float(deg1) - F3c07c)))*float(float(float(z8) - F3c078)*float(float(z8) - F3c078) + float(float(float(deg1) - F3c07c)*float(float(deg1) - F3c07c))))*D3c070)*D3c068 + (exp(neg(float(float(float(trans8) - F3d6f4)*float(float(trans8) - F3d6f4) + float(float(float(z4) - F3daf8)*float(float(z4) - F3daf8) + float(float(float(z21) - F3c940)*float(float(z21) - F3c940))))*float(float(float(trans8) - F3d6f4)*float(float(trans8) - F3d6f4) + float(float(float(z4) - F3daf8)*float(float(z4) - F3daf8) + float(float(float(z21) - F3c940)*float(float(z21) - F3c940)))))*D3c7c8)*D3c0a8 + (exp(neg(float(float(float(z11) - F3c170)*float(float(z11) - F3c170))*float(float(float(z11) - F3c170)*float(float(z11) - F3c170)))*D3c168)*D3c160 + (float(z2)*D3c158 - float(z25)*D3c150 - float(z40)*D3c148 - float(highMid)*D3c140 + float(z14)*D3c138 + float(trans7)*D3c130 + float(peakCount)*D3c128 + float(z31)*D3c120 - float(z21)*D3c118 + float(z1)*D3c110 - float(peakSharp)*D3c108 - float(z50)*D3c100 + float(z48)*D3c0f8 - float(z9)*D3c0f0 - float(chordClarity)*D3c0e8 + float(z6)*D3c0e0 + float(z43)*D3c0d8 + float(z19)*F39f60 + float(z0)*D3c0d0 - float(z41)*D3c0c8) - exp(neg(float(float(float(z16) - F3d240)*float(float(z16) - F3d240))*float(float(float(z16) - F3d240)*float(float(z16) - F3d240)))*D3c380)*D3c0c0 - exp(neg(float(float(float(z43) - F3d1e8)*float(float(z43) - F3d1e8))*float(float(float(z43) - F3d1e8)*float(float(z43) - F3d1e8)))*D3c0b8)*D3c0b0) - exp(neg(float(float(float(z52) - F3d190)*float(float(z52) - F3d190))*float(float(float(z52) - F3d190)*float(float(z52) - F3d190)))*D3c0a0)*D3c098 - exp(neg(float(float(float(deg0) - F3c090)*float(float(deg0) - F3c090))*float(float(float(deg0) - F3c090)*float(float(deg0) - F3c090)))*D3c088)*D3c080) - exp(neg(float(float(float(z63) - F3c060)*float(float(z63) - F3c060))*float(float(float(z63) - F3c060)*float(float(z63) - F3c060)))*D3c188)*D3c058) - exp(neg(float(float(float(trans0) - F3d5d0)*float(float(trans0) - F3d5d0))*float(float(float(trans0) - F3d5d0)*float(float(trans0) - F3d5d0)))*D3c040)*D3c038 - exp(neg(float(float(float(z16) - F3c030)*float(float(z16) - F3c030))*float(float(float(z16) - F3c030)*float(float(z16) - F3c030)))*D3c028)*D3c020))) - exp(neg(float(float(float(z50) - F3d6f4)*float(float(z50) - F3d6f4))*float(float(float(z50) - F3d6f4)*float(float(z50) - F3d6f4)))*D3bfe0)*D3bfd8 - exp(neg(float(float(float(z5) - F3bfd0)*float(float(z5) - F3bfd0) + float(float(float(z50) - F3bfd4)*float(float(z50) - F3bfd4)))*float(float(float(z5) - F3bfd0)*float(float(z5) - F3bfd0) + float(float(float(z50) - F3bfd4)*float(float(z50) - F3bfd4))))*D3bfc8)*D3bfc0 + D3bfb8)"
+]
+],
+"57": [
+[
+"value",
+"trunc(float(deg4)*D3bfb0 - float(z41)*D3bfa8 - float(chordVariety)*D3bfa0 + float(z48)*D3bf98 - float(majorRatio)*D3bf90 - float(z61)*D3bf88 + float(z29)*D3bf80 + float(z15)*D3bf78 + float(trans4)*D3bf70 + float(z13)*D3bf68 + float(valleyB)*D3bf60 - float(trans6)*D3bf58 + float(z49)*D3bf50 - float(fluxBalance)*D3bf48 + float(z56)*D3bf40 + float(corrSame)*D3bf38 - float(z55)*D3bf30 - float(z40)*D3bf28 + float(peakHeight)*D3bf20 - float(corrShift)*D3bf18 + float(chordClarity)*D3bf10 - float(trans7)*D3bf08 + float(z25)*D3bf00 - float(z9)*D3bef8 - float(trans8)*D3bef0 - float(z62)*D3bee8 + D3bee0)"
+]
+],
+"58": [
+[
+"value",
+"trunc(float(chordVariety)*D3bed8 + float(z24)*D3bed0 - float(z22)*D3bec8 + float(z32)*D3bec0 + float(z23)*D3beb8 - float(z33)*D3beb0 + float(corrShift)*D3bea8 - float(deg0)*D3bea0 - float(z28)*D3be98 - float(z26)*D3be90 - float(z8)*D3be88 - float(z12)*D3be80 - float(majorRatio)*D3be78 + float(z57)*D3be70 + D3be68)"
+]
+],
+"59": [
+[
+"value",
+"trunc(float(trans7)*D3be60 - (float(z45)*D3be58 + float(tempoSpread)*D3be50 + float(fluxBalance)*D3be48) + float(z13)*D3be40 - float(valleyB)*D3be38 - float(deg5)*D3be30 + float(z59)*D3be28 + float(z48)*D3be20 - float(z44)*D3be18 + float(z25)*D3be10 - float(z4)*D3be08 - float(lowMid)*D3be00 + float(corrShift)*D3bdf8 + float(peakSharp)*D3bdf0 - float(trans1)*D3bde8 + float(deg1)*D3bde0 + float(z7)*D3bdd8 - float(z6)*D3bdd0 - float(levelVar)*D3bdc8 - float(z55)*D3bdc0 - float(z32)*D3bdb8 - float(z16)*D3bdb0 + float(peakHeight)*D3bda8 - float(trans9)*D3bda0 + float(trans2)*D3bd98 + float(peakCount)*D3bd90 - float(z60)*D3bd88 + float(z34)*D3bd80 - float(z29)*D3bd78 + float(z11)*D3bd70 - float(z5)*D3bd68 + float(chordClarity)*D3bd60 + float(z9)*D3bd58 + float(decayB)*D3bd50 - D3bd48)"
+]
+],
+"60": [
+[
+"value",
+"trunc(float(trans7)*D3bd40 - float(chordClarity)*D3bd38 - float(z59)*D3bd30 - float(z23)*D3bd28 + float(z11)*D3bd20 + float(z37)*D3bd18 - float(fluxBalance)*D3bd10 - float(z48)*D3bd08 + float(z22)*D3bd00 + float(z45)*D3bcf8 + float(z3)*F39f60 + float(trans3)*D3bcf0 + float(z32)*D3bce8 + float(z2)*D3bce0 + float(z9)*D3bcd8 + float(chordVariety)*D3bcd0 + float(decayB)*D3bcc8 + float(majorRatio)*D3bcc0 - float(z38)*D3bcb8 - float(z13)*D3bcb0 + float(deg0)*D3bca8 + float(peakCount)*D3bca0 - float(z27)*D3bc98 + float(deg5)*D3bc90 - float(z57)*D3bc88 + float(z39)*D3bc80 - float(lowMid)*D3bc78 - float(corrSame)*D3bc70 + float(z28)*D3bc68 - D3bc60)"
+]
+],
+"61": [
+[
+"t0",
+"float(z18) - D3ba20"
+],
+[
+"t1",
+"t0*t0"
+],
+[
+"t2",
+"float(trans3) - D3ba78"
+],
+[
+"t3",
+"t2*t2"
+],
+[
+"t4",
+"float(z16) - D3b970"
+],
+[
+"t5",
+"t4*t4"
+],
+[
+"t6",
+"float(z18) - D3b988"
+],
+[
+"t7",
+"t6*t6"
+],
+[
+"t8",
+"float(z38) - D3b9a0"
+],
+[
+"t9",
+"t8*t8"
+],
+[
+"t10",
+"float(z23) - D3b9b8"
+],
+[
+"t11",
+"float(deg5) - D3b9c0"
+],
+[
+"t12",
+"t10*t10 + t11*t11"
+],
+[
+"t13",
+"float(z6) - D3b9f0"
+],
+[
+"t14",
+"t13*t13"
+],
+[
+"t15",
+"float(z26) - D3ba20"
+],
+[
+"t16",
+"t15*t15"
+],
+[
+"t17",
+"float(z9) - D3ba38"
+],
+[
+"t18",
+"t17*t17"
+],
+[
+"t19",
+"float(z15) - D3bac0"
+],
+[
+"t20",
+"t19*t19"
+],
+[
+"t21",
+"float(z63) - D3ba60"
+],
+[
+"t22",
+"t21*t21"
+],
+[
+"t23",
+"float(z40) - D3ba78"
+],
+[
+"t24",
+"t23*t23"
+],
+[
+"t25",
+"float(z41) - D3ba90"
+],
+[
+"t26",
+"t25*t25"
+],
+[
+"t27",
+"float(z46) - D3baa8"
+],
+[
+"t28",
+"t27*t27"
+],
+[
+"t29",
+"float(peakCount) - D3bac0"
+],
+[
+"t30",
+"t29*t29"
+],
+[
+"t31",
+"float(tempoSpread) - D3bad8"
+],
+[
+"t32",
+"float(trans9) - D3bae0"
+],
+[
+"t33",
+"t31*t31 + t32*t32"
+],
+[
+"t34",
+"float(trans3) - D3bc40"
+],
+[
+"t35",
+"t34*t34"
+],
+[
+"t36",
+"float(z32) - D3bc58"
+],
+[
+"t37",
+"t36*t36"
+],
+[
+"t38",
+"float(z2) - D3bb50"
+],
+[
+"t39",
+"t38*t38"
+],
+[
+"t40",
+"float(z58) - D3bb38"
+],
+[
+"t41",
+"t40*t40"
+],
+[
+"t42",
+"float(z20) - D3bb20"
+],
+[
+"t43",
+"t42*t42"
+],
+[
+"t44",
+"float(z0) - D3bb08"
+],
+[
+"t45",
+"t44*t44"
+],
+[
+"t46",
+"float(corrShift) - D3bb50"
+],
+[
+"t47",
+"t46*t46"
+],
+[
+"t48",
+"float(trans2) - D3ba08"
+],
+[
+"t49",
+"t48*t48"
+],
+[
+"t50",
+"float(z61) - D3ba60"
+],
+[
+"t51",
+"t50*t50"
+],
+[
+"t52",
+"float(trans8) - D3ba08"
+],
+[
+"t53",
+"t52*t52"
+],
+[
+"t54",
+"float(z2) - D3b958"
+],
+[
+"t55",
+"t54*t54"
+],
+[
+"value",
+"trunc(((exp(t1*t1*D3b930)*D3b928 + (exp(t3*t3*D3b940)*D3b938 + (exp(t5*t5*D3b968)*D3b960 + (exp(t7*t7*D3b980)*D3b978 + (exp(t9*t9*D3b998)*D3b990 + (exp(t12*t12*D3b9b0)*D3b9a8 + (exp(t14*t14*D3ba48)*D3b9e8 + (exp(t16*t16*D3ba18)*D3ba10 + (exp(t18*t18*D3ba30)*D3ba28 + (exp(t20*t20*D3ba48)*D3ba40 + (exp(t22*t22*D3ba58)*D3ba50 + (exp(t24*t24*D3ba70)*D3ba68 + (exp(t26*t26*D3ba88)*D3ba80 + (exp(t28*t28*D3baa0)*D3ba98 + (exp(t30*t30*D3bab8)*D3bab0 + (exp(t33*t33*D3bad0)*D3bac8 + (exp(t35*t35*D3bc38)*D3bc30 + exp(t37*t37*D3bc50)*D3bc48 + (float(z24)*D3bc28 - (float(z8)*D3bc20 + float(z23)*D3bc18) + float(z55)*D3bc10 - float(trans5)*D3bc08 - float(z30)*D3bc00 + float(z5)*D3bbf8 + float(z13)*D3bbf0 - float(corrSame)*D3bbe8 - float(trans2)*D3bbe0 + float(trans4)*D3bbd8 + float(trans1)*D3bbd0 + float(decayB)*D3bbc8 + float(z9)*D3bbc0 - float(z26)*D3bbb8 - float(z45)*D3bbb0 - float(z15)*D3bba8 - float(z54)*D3bba0 + float(peakSharp)*D3bb98 + float(deg5)*D3bb90 + float(z16)*D3bb88 - float(tempoSpread)*D3bb80 - float(z17)*D3bb78 + float(z22)*D3bb70 + float(keyClarity)*D3bb68 - float(z63)*D3bb60) + float(z14)*D3bb58 - exp(t39*t39*D3bb48)*D3bb40 - exp(t41*t41*D3bb30)*D3bb28 - exp(t43*t43*D3bb18)*D3bb10 - exp(t45*t45*D3bb00)*D3baf8 - exp(t47*t47*D3baf0)*D3bae8))))))))) - exp(t49*t49*D3ba00)*D3b9f8) - exp(t51*t51*D3b9e0)*D3b9d8 - exp(t53*t53*D3b9d0)*D3b9c8)))) - exp(t55*t55*D3b950)*D3b948)) - D3b920 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"62": [
+[
+"value",
+"trunc(((float(fluxBalance)*D3b640 - float(z57)*D3b638 + float(z43)*D3b630 + float(majorRatio)*D3b628 + float(z8)*D3b620 - float(z31)*D3b618 + float(z27)*D3b610 + float(z50)*D3b608 + float(lowMid)*D3b600 + float(trans4)*D3b5f8 - float(z36)*D3b5f0 + float(z44)*D3b5e8 - float(z34)*D3b5e0 - float(corrSame)*D3b5d8 + float(z25)*D3b5d0 + float(z54)*D3b5c8 + float(peakCount)*D3b5c0 - float(z58)*D3b5b8 + float(z15)*D3b5b0 - float(deg0)*D3b5a8 - float(z56)*D3b620 - float(keyClarity)*D3b5a0 + float(corrShift)*D3b598 - float(deg1)*D3b590 - float(z47)*D3b588 - float(z32)*D3b758 + float(z63)*D3b7f0 - float(trans6)*D3b580 + float(z30)*D3b578 + float(peakHeight)*D3b570 - float(z38)*D3b568 - float(trans3)*D3b560 + float(z23)*D3b558 + float(trans8)*D3b550 - float(trans2)*D3b548 - float(z37)*D3b540 - float(z53)*D3b538 + float(z48)*D3b530 - float(tempoSpread)*D3b528 - float(z49)*D3b520 + float(levelVar)*D3b518 + float(z21)*D3b510 - float(z29)*D3b508 + float(z3)*D39f68 - float(z45)*D3b500 - float(deg2)*D3b4f8 - float(peakSharp)*D3b4f0 + float(z33)*D3b4e8 - float(trans7)*D3b4e0 - float(z59)*D3b4d8 - float(deg4)*D3b4d0 - float(tempoReg)*D3b4c8 - float(z55)*D3b4c0 + float(z61)*D3b4b8 + float(trans9)*D3b4b0 + float(decayB)*D3b4a8 + float(highMid)*D3b4a0 - float(z17)*D3b498 - float(z18)*D3b490 + float(z46)*D3b488 - float(z4)*D3b480 - float(trans1)*D3b478 + float(z5)*D3b470 - float(z52)*D3b468 - float(z28)*D3b460 - float(z14)*D3b458 - float(z22)*D3b450 - float(z7)*D3b448 - float(deg3)*D3b440 + float(z0)*D3b438 - float(z9)*D3b430 - float(chordClarity)*D3b560 - float(z41)*D3b428 - float(z1)*D3b420 - float(z11)*D3b418 + (float(z19) + float(z35))*D39f68 + float(z13)*D3b410 + float(z6)*D3b408 - float(z10)*D3b400 + float(z26)*D3b3f8 + float(z12)*D3b3f0 - float(z40)*D3b3e8 + float(z39)*D3b3e0 + float(z60)*D3b3d8 + float(trans5)*D3b3d0 - float(z24)*D3b3c8 + float(z42)*D3b3c0 + float(z20)*D3b3b8 - float(trans0)*D3b3b0 - float(deg5)*D3b3a8 + float(z51)*D39f68 - float(z2)*D3b3a0 + float(chordVariety)*D3b398 - float(z16)*D3b390 + float(valleyB)*D3b388 + float(constB)*D39f68 + float(z62)*D3b380 - D3b378 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"63": [
+[
+"t0",
+"float(z3) - D3b370"
+],
+[
+"t1",
+"t0*t0"
+],
+[
+"t2",
+"float(z12) - D3b1e0"
+],
+[
+"t3",
+"t2*t2"
+],
+[
+"t4",
+"float(z45) - D3b248"
+],
+[
+"t5",
+"t4*t4"
+],
+[
+"t6",
+"float(z36) - D3ba60"
+],
+[
+"t7",
+"t6*t6"
+],
+[
+"t8",
+"float(deg4) - D3bb08"
+],
+[
+"t9",
+"t8*t8"
+],
+[
+"t10",
+"float(z24) - D3b228"
+],
+[
+"t11",
+"float(trans2) - D3bb08"
+],
+[
+"t12",
+"t10*t10 + t11*t11"
+],
+[
+"t13",
+"float(z9) - D3b290"
+],
+[
+"t14",
+"float(z52) - D3ba38"
+],
+[
+"t15",
+"t13*t13 + t14*t14 + t1"
+],
+[
+"t16",
+"float(z53) - D3b9a0"
+],
+[
+"t17",
+"t16*t16"
+],
+[
+"t18",
+"float(z29) - D3bb08"
+],
+[
+"t19",
+"t18*t18"
+],
+[
+"t20",
+"float(z61) - D3b9a0"
+],
+[
+"t21",
+"t20*t20"
+],
+[
+"t22",
+"float(z32) - D3b278"
+],
+[
+"t23",
+"float(trans9) - D3bb38"
+],
+[
+"t24",
+"t22*t22 + t23*t23"
+],
+[
+"t25",
+"float(z59) - D3b260"
+],
+[
+"t26",
+"t25*t25"
+],
+[
+"t27",
+"float(corrSame) - D3b240"
+],
+[
+"t28",
+"float(z50) - D3b248"
+],
+[
+"t29",
+"t27*t27 + t28*t28"
+],
+[
+"t30",
+"float(z18) - D3bb08"
+],
+[
+"t31",
+"float(z32) - D3b1d0"
+],
+[
+"t32",
+"t30*t30 + t31*t31"
+],
+[
+"value",
+"trunc(((exp(t1*t1*D3b1b8)*D39f68 + (exp(t3*t3*D3b9b0)*D3b1d8 + (exp(t5*t5*D3b1f0)*D3b1e8 + (exp(t7*t7*D3b200)*D3b1f8 + (exp(t9*t9*D3b210)*D3b208 + (exp(t12*t12*D3b220)*D3b218 + (exp(t15*t15*D3b288)*D3b280 + (float(z63)*D3b368 - float(z6)*D3b360 + float(z24)*D3b358 - float(deg0)*D3b350 - float(decayB)*D3b348 - float(keyClarity)*D3b690 - float(valleyB)*D3b340 - float(z45)*D3b338 + float(z34)*D3b330 + float(z48)*D3b328 + float(z10)*D3b320 + float(z3)*D39f68 - float(peakCount)*D3b318 + float(lowMid)*D3b310 - float(z14)*D3b308 + float(z38)*D3b300 + float(trans1)*D3b2f8 - float(z18)*D3b2f0 - float(peakHeight)*D3b2e8 - float(z12)*D3b2e0 - float(z7)*D3b2d8 + (float(z51) + float(constB))*D39f68 + float(majorRatio)*D3b2d0 + float(z9)*D3b2c8 - exp(t17*t17*D3b2c0)*D3b2b8 - exp(t19*t19*D3b2b0)*D3b2a8 - exp(t21*t21*D3b2a0)*D3b298) - exp(t24*t24*D3b270)*D3b268 - exp(t26*t26*D3b258)*D3b250 - exp(t29*t29*D3b238)*D3b230))))) - exp(t32*t32*D3b1c8)*D3b1c0) + D3b1b0 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"64": [
+[
+"value",
+"trunc(((float(z6)*D3ae18 - float(z47)*D3ae10 + float(z50)*D3ae08 - float(z25)*D3ae00 + float(levelVar)*D3adf8 - float(z4)*D3adf0 + float(keyClarity)*D3ade8 - float(z11)*D3ade0 - float(majorRatio)*D3add8 - float(z33)*D3b798 + float(z28)*D3add0 + float(z58)*D3adc8 + float(z20)*D3adc0 + float(z44)*D3adb8 + float(z36)*D3adb0 - float(z0)*D3ada8 - float(z16)*D3ada0 - float(z34)*D3ad98 + float(fluxBalance)*D3ad90 + float(z23)*D3ad88 + float(z40)*D3ad80 + float(z15)*D3ad78 + float(z10)*D3ad70 - float(z12)*D3ad68 - float(z48)*D3ad60 + float(tempoSpread)*D3ad58 + float(lowMid)*D3ad50 - float(z22)*D3ad48 - float(z43)*D3ad40 + float(z55)*D3ad38 - float(chordClarity)*D3ad30 - float(z1)*D3ad28 + float(deg5)*D3ad20 - float(z32)*D3ad18 + float(z59)*D3ad10 + float(z56)*D3ad08 + float(z38)*D3ad00 + float(z49)*D3acf8 + float(z8)*D3acf0 - float(z13)*D3ace8 + float(trans2)*D3ace0 + float(z37)*D3acd8 + float(trans3)*D3acd0 - float(z61)*D3acc8 + float(z3)*D39f68 - float(trans6)*D3acc0 + float(z29)*D3acb8 + float(trans9)*D3acb0 + float(z21)*D3aca8 - float(highMid)*D3aca0 - float(decayB)*D3ac98 - float(z24)*D3ac90 - float(z31)*D3ac88 + float(z41)*D3ac80 + float(z39)*D3ac78 - float(peakHeight)*D3ac70 + float(trans1)*D3ac68 - float(z62)*D3ac68 - float(z5)*D3ac60 + float(z46)*D3ac58 - float(z42)*D3ac50 + float(corrSame)*D3ac48 + float(z57)*D3ac40 - float(deg3)*D3ac38 - float(z14)*D3ac30 + float(z45)*D3ac28 - float(peakCount)*D3ac20 - float(peakSharp)*D3ac18 - float(z63)*D3ac10 + float(deg1)*D3ac08 - float(z9)*D3ac00 - float(z26)*D3abf8 - float(z60)*D3abf0 - float(trans4)*D3abe8 - float(z2)*D3b638 - float(z17)*D3b000 - float(corrShift)*D3abe0 + (float(z19) + float(z35))*D39f68 + float(deg2)*D3abd8 + float(deg0)*D3abd0 - float(valleyB)*D3abc8 - float(z53)*D3abc0 + float(tempoReg)*D3abb8 - float(trans0)*D3abb0 - float(trans7)*D3aba8 - float(z7)*D3aba0 - float(z27)*D3ab98 + float(z52)*D3ab90 - float(z18)*D3ab88 + float(deg4)*D3ab80 + float(z51)*D39f68 - float(trans5)*D3ab78 + float(z54)*D3ad98 + float(trans8)*D3ab70 + float(z30)*D3ab68 + float(constB)*D39f68 + float(chordVariety)*D3b7e0 + D3ab60 - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"65": [
+[
+"t0",
+"float(highMid)*D3a8f0 + float(tempoBpm)*D3a8e8 + float(corrSame)*D3a8e0 - float(trans1)*D3a8d8 - float(keyClarity)*D3a8d0 + float(trans0)*D3a8c8 + float(valleyB)*D3a8c0 - float(deg5)*D3a8b8 - float(trans2)*D3b790 - float(deg4)*D3a8b0 - float(trans3)*D3b530 + float(trans6)*D3a8a8 - float(majorRatio)*D3a8a0 + float(deg2)*D3a898 - float(levelVar)*D3a890 + float(deg0)*D3a888 - float(peakCount)*D3a880 - float(deg1)*D3a878 - float(tempoReg)*D3a870 - float(peakHeight)*D3a868 - float(deg3)*D3a860 - float(corrShift)*D3a858 - float(chordClarity)*D3a850 + float(trans9)*D3a848 + float(decayB)*D3a840 - float(peakSharp)*D3a838 + float(fluxBalance)*D3a830 - float(trans4)*D3b330 + float(trans7)*D3a828 - float(chordVariety)*D3a820 + float(trans8)*D3a818 + float(lowMid)*D3a810 - float(trans5)*D3a808 - float(tempoSpread)*D3a800 + D3a7f8"
+],
+[
+"t1",
+"if(float(decayB) > F3daf8, t0, if(float(peakSharp) > F3c4b0, t0, if(float(peakSharp) > F3dafc, t0, F3a7f4)))"
+],
+[
+"t2",
+"if(float(tempoReg) > F3c1b8, if(float(tempoReg) > F3d278, t0, if(float(decayB) > F3daf8, t1, if(float(peakSharp) > F3c4b0, t1, if(float(peakSharp) > F3dafc, F3a7f4, t1)))), t0)"
+],
+[
+"t3",
+"if(float(decayB) > F3c268, t2, if(float(deg0) > F3c170, F3a7f4, if(float(deg0) > F3dbfc, t2, F3a7f4)))"
+],
+[
+"value",
+"trunc(((if(float(tempoReg) > F3d278, if(float(decayB) > F3c268, if(float(decayB) > F3d6f4, t3, if(float(peakHeight) > F3d178, F3a7f4, t3)), t3), t2) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"66": [
+[
+"t0",
+"float(tempoReg) - D3b988"
+],
+[
+"t1",
+"t0*t0"
+],
+[
+"t2",
+"float(trans6) - D3ba08"
+],
+[
+"t3",
+"t2*t2"
+],
+[
+"t4",
+"float(deg1) - D3b9c0"
+],
+[
+"t5",
+"t4*t4"
+],
+[
+"t6",
+"float(peakCount) - D3a6e8"
+],
+[
+"t7",
+"t6*t6"
+],
+[
+"t8",
+"float(deg5) - D3b958"
+],
+[
+"t9",
+"t8*t8"
+],
+[
+"t10",
+"float(deg0) - D3baa8"
+],
+[
+"t11",
+"float(deg3) - D3ba20"
+],
+[
+"t12",
+"t10*t10 + t11*t11"
+],
+[
+"t13",
+"float(keyClarity) - D3a7e0"
+],
+[
+"t14",
+"t13*t13"
+],
+[
+"t15",
+"float(deg3) - D3a7e0"
+],
+[
+"t16",
+"t15*t15"
+],
+[
+"t17",
+"float(trans6) - D3b9c0"
+],
+[
+"t18",
+"t17*t17"
+],
+[
+"t19",
+"float(levelVar) - D3b9f0"
+],
+[
+"t20",
+"t19*t19"
+],
+[
+"t21",
+"float(trans5) - D3a6d0"
+],
+[
+"t22",
+"t21*t21"
+],
+[
+"t23",
+"float(corrSame) - D3a6b8"
+],
+[
+"t24",
+"t23*t23"
+],
+[
+"t25",
+"float(deg1) - D3bb08"
+],
+[
+"t26",
+"t25*t25"
+],
+[
+"t27",
+"exp(t1*t1*D3a670)*D3a668 + (exp(t3*t3*D3a680)*D3a678 + (exp(t5*t5*D3a6a0)*D3a698 + (exp(t7*t7*D3a6e0)*D3a6d8 + (exp(t9*t9*D3a6f8)*D3a6f0 + (exp(t12*t12*D3a708)*D3a700 + (exp(t14*t14*D3a7c8)*D3a7c0 + exp(t16*t16*D3a7d8)*D3a7d0 + (float(trans2)*D3a7b8 + float(trans7)*D3a7b0 - float(valleyB)*D3a7a8 - float(trans8)*D3a7a0 - float(corrShift)*D3a798 + float(tempoReg)*D3a790 + float(trans5)*D3a788 + float(keyClarity)*D3a780 + float(deg0)*D3a778 - float(chordClarity)*D3a770 + float(peakHeight)*D3a768 + float(deg2)*D3a760 - float(decayB)*D3a758 - float(lowMid)*D3a750 + float(tempoSpread)*D3a748 + float(trans3)*D3a740 + float(trans0)*D3a738 - float(trans1)*D3a730) - exp(t18*t18*D3a728)*D3a720 - exp(t20*t20*D3a718)*D3a710))) - exp(t22*t22*D3a6c8)*D3a6c0 - exp(t24*t24*D3a6b0)*D3a6a8) - exp(t26*t26*D3a690)*D3a688)) + D3a660"
+],
+[
+"t28",
+"if(float(peakSharp) > F3c8f0, if(float(peakSharp) > F3d5e8, t27, if(float(tempoReg) > F3d338, if(float(tempoReg) > F3dbfc, t27, if(float(trans9) > F3d240, F3a7f4, t27)), t27)), t27)"
+],
+[
+"value",
+"trunc(((if(float(peakSharp) > F3d5e8, if(float(deg3) > F3d6f0, if(float(deg2) > F3db00, t28, F3a7f4), t28), t28) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"67": [
+[
+"t0",
+"float(tempoSpread) - D3a5d0"
+],
+[
+"t1",
+"t0*t0"
+],
+[
+"t2",
+"float(deg0) - D3b228"
+],
+[
+"t3",
+"t2*t2"
+],
+[
+"t4",
+"float(trans2) - D3baa8"
+],
+[
+"t5",
+"t4*t4"
+],
+[
+"t6",
+"float(decayB) - D3b1d0"
+],
+[
+"t7",
+"float(deg2) - D3b278"
+],
+[
+"t8",
+"t6*t6 + t7*t7"
+],
+[
+"t9",
+"float(peakHeight) - D3a5b8"
+],
+[
+"t10",
+"t9*t9"
+],
+[
+"t11",
+"exp(t1*t1*D3a5c8)*D3a5c0 + (exp(t3*t3*D3a5f0)*D3a5e8 + (float(lowMid)*D3a658 + float(trans0)*D3a650 + float(levelVar)*D3a648 + float(deg2)*D3a640 - float(tempoReg)*D3a638 - float(trans1)*D3a630 - float(trans6)*D3a628 - float(highMid)*D3a620 + float(peakSharp)*D3a618 + float(trans8)*D3a610 + float(decayB)*D3a608 - exp(t5*t5*D3a600)*D3a5f8) - exp(t8*t8*D3a5e0)*D3a5d8) - exp(t10*t10*D3a5b0)*D3a5a8 + D3a5a0"
+],
+[
+"t12",
+"if(float(keyClarity) > F3d364, t11, if(float(deg3) > F3d360, t11, if(float(trans0) > F3d364, F3a7f4, t11)))"
+],
+[
+"t13",
+"if(float(tempoReg) > F3c940, if(float(tempoReg) > F3c1b8, t11, if(float(keyClarity) > F3d360, if(float(trans2) > F3d6f4, t12, if(float(tempoSpread) > F3dbfc, t12, if(float(deg0) > F3d338, t12, F3a7f4))), t12)), t11)"
+],
+[
+"t14",
+"if(float(tempoReg) > F3c1b8, if(float(tempoReg) > F3d600, t13, if(float(peakSharp) > F3c39c, t13, F3a7f4)), t13)"
+],
+[
+"t15",
+"if(float(peakCount) > F3d364, if(float(peakCount) > F3c8f0, t14, F3a7f4), t14)"
+],
+[
+"t16",
+"if(float(peakCount) > F3d278, t15, if(float(tempoSpread) > F3d630, t15, if(float(trans3) > F3d5d0, t15, if(float(tempoReg) > F3d278, t15, F3a7f4))))"
+],
+[
+"t17",
+"if(float(peakCount) > F3d278, t16, if(float(tempoSpread) > F3d630, t16, if(float(trans3) > F3d5d0, t16, if(float(tempoReg) > F3d278, F3a7f4, t16))))"
+],
+[
+"t18",
+"if(float(peakCount) > F3d278, t17, if(float(tempoSpread) > F3d630, t17, if(float(trans3) > F3c060, F3a7f4, t17)))"
+],
+[
+"t19",
+"if(float(peakCount) > F3d278, t18, if(float(tempoSpread) > F3d630, if(float(tempoSpread) > F3dbfc, t18, if(float(corrShift) > F3c170, F3a7f4, t18)), t18))"
+],
+[
+"value",
+"trunc(((if(float(tempoReg) > F3d600, if(float(peakCount) > F3c8f0, if(float(peakCount) > F3d278, t19, if(float(tempoSpread) > F3dbfc, F3a7f4, t19)), t15), t14) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"68": [
+[
+"t0",
+"float(deg4) - D3baa8"
+],
+[
+"t1",
+"t0*t0"
+],
+[
+"t2",
+"float(levelVar) - D3b278"
+],
+[
+"t3",
+"float(deg3) - D3a550"
+],
+[
+"t4",
+"t2*t2 + t3*t3"
+],
+[
+"t5",
+"float(peakHeight) - D3ba60"
+],
+[
+"t6",
+"t5*t5"
+],
+[
+"t7",
+"exp(t1*t1*D3a598)*D3a590 + (float(decayB)*D3a588 + float(trans3)*D3b668 + float(trans6)*D3a580 - float(tempoBpm)*D3a578 - float(corrShift)*D3a570 + float(lowMid)*D3b028 - float(tempoReg)*D3a568 + float(corrSame)*D3a560 - float(fluxBalance)*D3a558) - exp(t4*t4*D3a548)*D3a540 - exp(t6*t6*D3a538)*D3a530 - D3a528"
+],
+[
+"t8",
+"if(float(corrShift) > F3c268, t7, if(float(trans4) > F3d240, if(float(trans4) > F3a524, t7, F3a7f4), t7))"
+],
+[
+"t9",
+"if(float(corrShift) > F3c268, if(float(corrShift) > F3d338, t8, if(float(corrSame) > F3d360, if(float(corrSame) > F3d190, t8, F3a7f4), t8)), t8)"
+],
+[
+"t10",
+"if(float(corrShift) > F3d338, if(float(corrShift) > F3dbfc, t9, if(float(peakHeight) > F3dc00, if(float(peakHeight) > F3c1b8, t9, if(float(fluxBalance) > F3d190, t9, F3a7f4)), t9)), t9)"
+],
+[
+"t11",
+"if(float(peakHeight) > F3d6f0, if(float(peakCount) > F3d190, t10, F3a7f4), t10)"
+],
+[
+"t12",
+"if(float(corrShift) > F3dbfc, if(float(corrShift) > F3d240, t10, if(float(peakHeight) > F3d6f0, if(float(peakCount) > F3d6f0, if(float(peakCount) > F3d278, t11, if(float(peakHeight) > F3c908, F3a7f4, t11)), t11), t11)), t10)"
+],
+[
+"t13",
+"if(float(deg1) > F3daf8, if(float(deg4) > F3d364, t12, F3a7f4), t12)"
+],
+[
+"value",
+"trunc(((if(float(corrShift) > F3a520, if(float(peakHeight) > F3d178, F3a7f4, if(float(peakHeight) > F3d178, t12, if(float(deg1) > F3daf8, if(float(deg4) > F3d360, F3a7f4, t13), t13))), t12) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"69": [
+[
+"t0",
+"float(deg2)*D3a518 + float(tempoReg)*D3a510 - float(trans3)*D3a508 - float(decayB)*D3a500 + float(peakSharp)*D3a4f8 - float(trans5)*D3a4f0 - float(trans2)*D3a4e8 - float(tempoBpm)*D3a4e0 + float(deg4)*D3a4d8 + float(deg3)*D3a4d0 + float(trans1)*D3a4c8 + float(trans4)*D3a4c0 + float(levelVar)*D3a4b8 + float(peakHeight)*D3a4b0 + float(chordVariety)*D3a4a8 + float(trans0)*D3a4a0 - float(trans6)*D3a498 + float(trans7)*D3a490 + float(deg1)*D3a488 - float(deg5)*D3a480 - float(valleyB)*D3a478 + float(keyClarity)*D3a470 + float(highMid)*D3a468 - float(peakCount)*D3a460 + float(majorRatio)*D3a458 + float(corrSame)*D3a450 - float(chordClarity)*D3a448 + float(tempoSpread)*D3b3e8 - float(lowMid)*D3a440 - float(fluxBalance)*D3a438 - float(trans8)*D3b8e8 + float(trans9)*D3a430 - float(deg0)*D3a428 + float(corrShift)*D3a420 - D3a418"
+],
+[
+"t1",
+"if(float(corrShift) > F3c268, t0, if(float(fluxBalance) > F3dbfc, t0, F3a7f4))"
+],
+[
+"t2",
+"if(float(corrShift) > F3c4b0, t1, if(float(trans5) > F3d364, t1, if(float(corrShift) > F3dafc, F3a7f4, t1)))"
+],
+[
+"t3",
+"if(float(corrShift) > F3c268, if(float(corrShift) > F3c4b0, t2, if(float(trans5) > F3d240, if(float(trans5) > F3a410, t2, F3a7f4), t2)), t1)"
+],
+[
+"value",
+"trunc(((if(float(tempoReg) > F3dbfc, t0, if(float(corrShift) > F3dbfc, if(float(corrShift) > F3c170, t3, if(float(highMid) > F3c4b0, t3, F3a7f4)), t3)) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"70": [
+[
+"t0",
+"float(chordVariety)*D3a408 - float(tempoSpread)*D3a400 - float(peakHeight)*D3a3f8 + float(trans6)*D3a3f0 + float(peakCount)*D3a3e8 - float(deg5)*D3a3e0 + float(deg1)*D3a3d8 - float(majorRatio)*D3ad20 - float(levelVar)*D3a3d0 - float(corrSame)*D3a3c8 - float(trans8)*D3a3c0 + float(trans4)*D3a3b8 + float(trans7)*D3a3b0 + float(trans2)*D3a3a8 - float(deg3)*D3a3a0 - float(tempoReg)*D3a398 + float(lowMid)*D3a390 + float(deg0)*D3a388 + float(highMid)*D3a380 + D3a378"
+],
+[
+"t1",
+"if(float(corrSame) > F3dbfc, if(float(corrSame) > F3d210, t0, if(float(deg4) > F3d600, F3a7f4, t0)), t0)"
+],
+[
+"t2",
+"if(float(corrSame) > F3d210, if(float(corrSame) > F3c1b8, t1, if(float(trans2) > F3c4b0, t1, if(float(decayB) > F3dbfc, t1, F3a7f4))), t1)"
+],
+[
+"t3",
+"if(float(majorRatio) > F3d1b8, t2, if(float(deg4) > F3c170, t2, F3a7f4))"
+],
+[
+"value",
+"trunc(((if(float(trans4) > F3dafc, t0, if(float(corrSame) > F3c1b8, if(float(majorRatio) > F3d1b8, if(float(majorRatio) > F3c940, t3, F3a7f4), t3), t2)) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"71": [
+[
+"t0",
+"float(trans7)*D3a370 - float(peakSharp)*D3a368 - float(trans6)*D3a360 + float(trans5)*D3a358 - float(trans8)*D3a350 + float(deg2)*D3a348 - float(trans2)*D3a340 + float(deg3)*D3a338 + float(deg4)*D3ab58 + float(trans4)*D3a330 + float(trans0)*D3a328 + float(deg5)*D3a320 + float(chordVariety)*D3a318 + float(highMid)*D3a310 + float(trans1)*D3a308 - float(decayB)*D3a300 + float(keyClarity)*D3a2f8 - float(peakHeight)*D3a4b8 + float(tempoBpm)*D3ae98 + float(corrSame)*D3a2f0 - float(trans3)*D3a2e8 - float(fluxBalance)*D3a2e0 + float(majorRatio)*D3a2d8 + float(deg1)*D3a2d0 + float(tempoReg)*D3a2c8 + float(trans9)*D3a2c0 + float(tempoSpread)*D3a2b8 + float(levelVar)*D3a2b0 + float(valleyB)*D3a2a8 + float(peakCount)*D3a2a0 + float(deg0)*D3a298 - float(corrShift)*D3a290 + float(lowMid)*D3a288 + float(chordClarity)*D3a280 - D3a278"
+],
+[
+"t1",
+"if(float(tempoReg) > F3c39c, if(float(tempoReg) > F3c940, t0, if(float(decayB) > F3d210, t0, if(float(trans2) > F3c940, if(float(chordVariety) > F3c4b0, if(float(trans1) > F3d5d0, F3a7f4, t0), t0), t0))), t0)"
+],
+[
+"value",
+"trunc(((if(float(tempoReg) > F3c940, if(float(tempoReg) > F3a270, t1, if(float(trans4) > F3d338, if(float(trans4) > F3d1e8, t1, if(float(deg4) > F3c060, if(float(tempoSpread) > F3d630, if(float(tempoSpread) > F3c060, t1, F3a7f4), t1), t1)), t1)), t1) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"72": [
+[
+"t0",
+"float(deg2)*D3a268 - float(keyClarity)*D3a260 - float(chordClarity)*D3a258 + float(trans8)*D3a250 - float(trans6)*D3a248 - float(fluxBalance)*D3a240 + float(tempoReg)*D3a238 - float(trans3)*D3a230 - float(highMid)*D3a228 - float(corrShift)*D3a220 + float(corrSame)*D3a218 + float(deg0)*D3a210 + float(tempoBpm)*D3ae80 + float(trans2)*D3a208 + float(trans0)*D3a200 + float(decayB)*D3a1f8 + float(deg5)*D3a1f0 - D3a1e8"
+],
+[
+"t1",
+"if(float(decayB) > F3c268, t0, if(float(peakSharp) > F3dafc, t0, F3a7f4))"
+],
+[
+"t2",
+"if(float(decayB) > F3c268, if(float(decayB) > F3d6f4, t1, if(float(tempoReg) > F3d278, if(float(trans3) > F3d630, t1, F3a7f4), t1)), t1)"
+],
+[
+"value",
+"trunc(((if(float(decayB) > F3d6f4, if(float(decayB) > F3d600, t2, if(float(peakHeight) > F3c908, if(trunc(tempoBpm) <= 123, t2, F3a7f4), t2)), t2) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"73": [
+[
+"t0",
+"float(deg3)*D3a1e0 - float(tempoBpm)*D3a1d8 + float(decayB)*D3a1d0 + float(levelVar)*D3a1c8 + float(deg4)*D3a1c0 - float(majorRatio)*D3a1b8 - float(trans7)*D3a1b0 + float(tempoSpread)*D3a1a8 - float(trans3)*D3a1a0 + float(peakSharp)*D3a198 + float(deg1)*D3a190 - float(trans8)*D3a188 - float(fluxBalance)*D3a180 - float(deg5)*D3a178 + float(deg0)*D3a170 + float(tempoReg)*D3a168 + float(corrShift)*D3a160 + float(corrSame)*D3a158 + float(peakCount)*D3a150 + float(trans4)*D3a148 - float(trans6)*D3a140 + float(trans5)*D3a138 + float(chordVariety)*D3a130 - float(trans2)*D3a128 + float(chordClarity)*D3a120 + float(highMid)*D3a118 + float(trans0)*D3b788 + float(deg2)*D3a110 - float(valleyB)*D3a108 + float(peakHeight)*D3a100 - float(trans9)*D3add0 - float(trans1)*D3a0f8 + float(lowMid)*D3a0f0 + float(keyClarity)*D3a0e8 - D3a0e0"
+],
+[
+"value",
+"trunc(((if(float(peakHeight) > F3d178, if(float(trans1) > F3d338, t0, if(float(corrSame) > F3dbfc, F3a7f4, t0)), t0) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+],
+"74": [
+[
+"t0",
+"float(chordVariety)*D3a0d8 + float(trans1)*D3a0d0 + float(trans2)*D3a0c8 + float(tempoBpm)*D3aac8 - float(deg1)*D3a0c0 + float(peakCount)*D3a0b8 - float(peakSharp)*D3a0b0 - float(corrSame)*D3a0a8 - float(valleyB)*D3a0a0 - float(trans9)*D3a098 - float(corrShift)*D3a090 + float(deg5)*D3b0f8 + float(trans3)*D3a088 - float(deg2)*D3a080 - float(chordClarity)*D3b090 + float(deg0)*D3a968 - float(fluxBalance)*D3a078 - float(decayB)*D3a070 + float(majorRatio)*D3a068 + float(tempoSpread)*D3a060 + float(trans5)*D3a058 + float(highMid)*D3a050 + float(lowMid)*D3a048 - float(deg4)*D3a040 - float(keyClarity)*D3a038 - float(trans8)*D3abc0 - float(peakHeight)*D3a030 - float(trans4)*D3a028 - float(tempoReg)*D3a020 + float(trans7)*D3a400 - float(trans0)*D3a018 + float(deg3)*D3a010 + float(trans6)*D3a008 - float(levelVar)*D3b100 + D3a000"
+],
+[
+"t1",
+"if(float(decayB) > F3c268, t0, if(float(valleyB) > F3c908, t0, if(float(trans5) > F3d6f4, F3a7f4, t0)))"
+],
+[
+"value",
+"trunc(((if(float(decayB) > F3c358, if(float(tempoReg) > F3d630, if(float(tempoReg) > F3c39c, t1, if(float(chordClarity) > F3c940, t1, F3a7f4)), t1), t1) - F3a7f0)*F3a7ec + F3a7f0)*F3a7e8)"
+]
+]
+}
+}

@@ -1,0 +1,258 @@
+using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using MusicCenter.Core;
+using Track = MusicCenter.Core.Track;
+namespace MusicCenter.App;
+
+public partial class MainWindow : Window
+{
+    internal readonly Library Lib; internal readonly Player Player;
+    readonly ObservableCollection<NavItem> _nav = []; readonly Stack<Page> _back = [];
+    Page _page = new("songs"); ObservableCollection<TrackRow> _rows = []; string? _sort; bool _desc; NavItem? _navSel;
+    readonly List<Device> _devices = []; readonly List<string> _manual = []; readonly Dictionary<string, List<Track>> _deviceTracks = [];
+    readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(500) }, _save = new() { Interval = TimeSpan.FromSeconds(4) }, _devTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    readonly FolderWatch _watch; List<Tile> _tiles = []; double _tileWidth;
+
+    public MainWindow() : this(new Library(new AppPaths()), new DeviceOutput()) { } // designer
+    public MainWindow(Library lib, IAudioOutput output)
+    {
+        Lib = lib; CoverImage.Resolve = lib.Covers.PathOf; InitializeComponent();
+        Player = new Player(output, a => Dispatcher.UIThread.Post(a));
+        Width = Math.Max(MinWidth, lib.Settings.WindowWidth); Height = Math.Max(MinHeight, lib.Settings.WindowHeight);
+        _watch = new FolderWatch(() => Dispatcher.UIThread.Post(RescanWatched));
+        InitPlayer(); InitMenu();
+        void Glass() => Classes.Set("translucent", ActualTransparencyLevel != WindowTransparencyLevel.None); // opaque where the desktop cannot blur
+        PropertyChanged += (_, e) => { if (e.Property == ActualTransparencyLevelProperty) Glass(); }; Glass();
+
+        Nav.ItemsSource = _nav; Nav.ContainerPrepared += (_, e) => { var h = _nav.ElementAtOrDefault(e.Index) is { IsHeader: true }; e.Container.IsEnabled = !h; e.Container.Opacity = 1; };
+        Nav.SelectionChanged += (_, _) => OnNav(); Nav.ContextRequested += OnNavMenu;
+        Tracks.DoubleTapped += (_, e) => { if (RowOf(e.Source) is { } r) PlayRow(r); };
+        Tracks.ContextRequested += OnTrackMenu; Tracks.KeyDown += OnTrackKey;
+        foreach (var b in Heads.Children.OfType<Button>()) b.Click += (_, _) => { var k = (string)b.Tag!; if (_sort == k) { if (_desc) { _sort = null; _desc = false; } else _desc = true; } else { _sort = k; _desc = false; } Show(_page, false); };
+        BBack.Click += (_, _) => GoBack(); BPlayAll.Click += (_, _) => { if (_rows.Count > 0) { if (Player.Shuffle) SetShuffle(false); PlayRow(_rows[0]); } else if (_tiles.Count > 0) PlayTracks(AllShown(), 0); };
+        BShuffleAll.Click += (_, _) => { var l = AllShown(); if (l.Count == 0) return; if (!Player.Shuffle) SetShuffle(true); PlayTracks(l, Random.Shared.Next(l.Count)); };
+        BMore.Click += (_, _) => { if (_page.Kind == "device") { _manual.Remove(_page.Arg); PollDevices(); Go(new("songs")); } else if (_page.Kind == "album") Lookup(_rows.Select(r => r.T).ToList()); };
+        BEmptyImport.Click += (_, _) => ImportFolder();
+        Tiles.SizeChanged += (_, _) => LayoutTiles();
+        var searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) }; searchTimer.Tick += (_, _) => { searchTimer.Stop(); ApplySearch(); };
+        Search.TextChanged += (_, _) => { searchTimer.Stop(); searchTimer.Start(); };
+        Search.KeyDown += (_, e) => { if (e.Key == Key.Escape) { Search.Text = ""; Tracks.Focus(); } };
+        AddHandler(DragDrop.DropEvent, (_, e) => { var l = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList(); if (l is { Count: > 0 }) Import(l); });
+        AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None);
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        StatusCancel.Click += (_, _) => (_cts ?? _auto)?.Cancel();
+
+        Lib.Changed += () => { BuildNav(); Show(_page, false); };
+        _save.Tick += (_, _) => TrySave(); _save.Start(); _devTimer.Tick += (_, _) => PollDevices(); _devTimer.Start();
+        BuildNav(); var last = lib.Settings.LastView; Go(new Page(new[] { "new", "songs", "albums", "artists", "frequent", "recent" }.Contains(last) ? last : "songs"));
+        RestoreQueue();
+        Opened += (_, _) => { PollDevices(); _watch.Set(Lib.Settings.WatchedFolders); RescanWatched(); if (Lib.LoadWarning is { } w) Status(L.F("damaged", w)); _ = Auto(); };
+        Closing += (_, _) => { _cts?.Cancel(); _auto?.Cancel(); SaveState(); try { Lib.Save(); } catch (Exception) { } _tick.Stop(); _watch.Dispose(); Player.Dispose(); };
+    }
+
+    void TrySave() { if (!Lib.Dirty) return; try { SaveState(); Lib.Save(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status(L.F("errorx", e.Message)); } }
+    void SaveState()
+    {
+        var s = Lib.Settings; if (WindowState == WindowState.Normal) { s.WindowWidth = Width; s.WindowHeight = Height; }
+        s.LastView = _page.Kind; s.Queue = Player.Queue.Select(t => t.Id).ToList(); s.QueueIndex = Player.Index;
+    }
+
+    // ---- navigation ----
+    Geometry Geo(string k) => (Geometry)this.FindResource(k)!;
+    void BuildNav()
+    {
+        NavItem H(string t) => new() { IsHeader = true, Text = L.T(t) }; NavItem I(string k, string ic) => new() { Key = k, Text = L.T(k), Icon = Geo(ic) };
+        var l = new List<NavItem> { H("manage") };
+        foreach (var d in _devices) l.Add(new() { Key = "device", Text = d.Name, Icon = Geo("IDevice"), Data = d.Root });
+        l.Add(new() { Key = "!pickdevice", Text = L.T("nodevice"), Icon = Geo("IPlus") });
+        l.AddRange([H("library"), I("new", "IPlus"), I("songs", "INote"), I("albums", "IDisc"), I("artists", "IPerson"), I("frequent", "IStar"), I("recent", "IClock"), H("playlists")]);
+        foreach (var p in Lib.Playlists) l.Add(new() { Key = "playlist", Text = p.Title, Icon = Geo("IList"), Data = p.Id });
+        l.Add(new() { Key = "!newplaylist", Text = L.T("newplaylist"), Icon = Geo("IPlus") });
+        l.AddRange([H("import"), new() { Key = "!importfolder", Text = L.T("importfolder"), Icon = Geo("IPlus") }]);
+        if (OperatingSystem.IsMacOS()) l.Add(new() { Key = "!importcd", Text = L.T("importcd"), Icon = Geo("IDisc") });
+        if (l.Count == _nav.Count && l.Zip(_nav).All(x => x.First.Key == x.Second.Key && x.First.Text == x.Second.Text && Equals(x.First.Data, x.Second.Data))) return;
+        _navLock = true; _nav.Clear(); foreach (var i in l) _nav.Add(i); _navLock = false; SyncNav();
+    }
+    bool _navLock;
+    void SyncNav()
+    {
+        _navLock = true;
+        _navSel = _nav.FirstOrDefault(n => !n.IsHeader && (n.Key == _page.Kind && (n.Data as string ?? "") == _page.Arg)) ?? _nav.FirstOrDefault(n => n.Key == (_page.Kind == "album" ? "albums" : _page.Kind == "artist" ? "artists" : "-"));
+        Nav.SelectedItem = _navSel; _navLock = false;
+    }
+    void OnNav()
+    {
+        if (_navLock || Nav.SelectedItem is not NavItem n) return;
+        if (n.Key.StartsWith('!'))
+        {
+            _navLock = true; Nav.SelectedItem = _navSel; _navLock = false;
+            switch (n.Key) { case "!pickdevice": PickDevice(); break; case "!newplaylist": NewPlaylist([]); break; case "!importfolder": ImportFolder(); break; case "!importcd": ImportCd(); break; }
+            return;
+        }
+        if (!string.IsNullOrEmpty(Search.Text)) Search.Text = "";
+        Go(new Page(n.Key, n.Data as string ?? ""));
+    }
+    internal void Go(Page p) { if (p == _page && _shown) { Show(p, true); return; } if (_shown && _page.Kind != "search") _back.Push(_page); _shown = true; _sort = null; _desc = false; Show(p, true); }
+    bool _shown;
+    void GoBack() { if (_page.Kind == "search") Search.Text = ""; if (_back.Count > 0) { _sort = null; Show(_back.Pop(), true); } }
+    void ApplySearch()
+    {
+        var q = Search.Text?.Trim() ?? "";
+        if (q == "") { if (_page.Kind == "search") GoBack(); return; }
+        if (_page.Kind != "search") _back.Push(_page); Show(new Page("search", q), true);
+    }
+
+    IReadOnlyList<Track> AllShown() => _rows.Count > 0 ? _rows.Select(r => r.T).ToList() : _page.Kind == "albums" ? Lib.Albums.SelectMany(a => a.Tracks).ToList() : _page.Kind == "artists" ? Lib.Artists.SelectMany(a => a.Tracks).Distinct().ToList() : [];
+    static string AlbumArtist(Album a) => a.IsCompilation ? L.T("various") : a.Artist == "" ? L.T("unknownartist") : a.Artist;
+    static string Or(string s, string k) => s == "" ? L.T(k) : s;
+    static string Info(IReadOnlyList<Track> l) => l.Count == 0 ? L.F("nsongs", 0) : $"{L.F("nsongs", l.Count)} · {Fmt.Time(l.Sum(t => t.Duration))} · {Fmt.Size(l.Sum(t => t.Size))}";
+
+    internal void Show(Page p, bool scrollTop)
+    {
+        var selected = scrollTop ? null : Selected().Select(t => t.Id).ToHashSet(); _page = p; SyncNav();
+        IReadOnlyList<Track> tracks = []; _tiles = []; string title = "", sub = "", info = ""; string? cover = null; var tiles = false; var showCover = false; BMore.IsVisible = false;
+        switch (p.Kind)
+        {
+            case "songs": tracks = Lib.Tracks.OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.T("songs"); break;
+            case "new": tracks = Lib.Tracks.Where(t => t.Added > DateTime.UtcNow.AddDays(-30)).OrderByDescending(t => t.Added).ThenBy(t => t.Album).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ToList(); title = L.T("new"); break;
+            case "frequent": tracks = Lib.Tracks.Where(t => t.PlayCount > 0).OrderByDescending(t => t.PlayCount).ThenByDescending(t => t.LastPlayed).Take(100).ToList(); title = L.T("frequent"); break;
+            case "recent": tracks = Lib.Tracks.Where(t => t.LastPlayed != null).OrderByDescending(t => t.LastPlayed).Take(100).ToList(); title = L.T("recent"); break;
+            case "search": var w = p.Arg.Split(' ', StringSplitOptions.RemoveEmptyEntries); tracks = Lib.Tracks.Where(t => Library.Matches(t, w)).OrderBy(t => t.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(); title = L.F("results", p.Arg); break;
+            case "albums": tiles = true; title = L.T("albums"); info = L.F("nalbums", Lib.Albums.Count);
+                _tiles = Lib.Albums.Select(a => new Tile { Title = Or(a.Title, "unknownalbum"), Sub = AlbumArtist(a), Cover = a.Cover, Target = new("album", a.Key) }).ToList(); break;
+            case "artists": tiles = true; title = L.T("artists"); info = L.F("nartists", Lib.Artists.Count);
+                _tiles = Lib.Artists.Select(a => new Tile { Title = Or(a.Name, "unknownartist"), Sub = $"{L.F("nalbums", a.Albums.Count)} · {L.F("nsongs", a.Tracks.Count)}", Cover = a.Cover, Target = new("artist", a.Name), Radius = 200 }).ToList(); break;
+            case "album":
+                if (Lib.Albums.FirstOrDefault(a => a.Key == p.Arg) is not { } al) { Leave("albums"); return; }
+                tracks = al.Tracks; title = Or(al.Title, "unknownalbum"); sub = AlbumArtist(al) + (al.Year > 0 ? $" · {al.Year}" : ""); cover = al.Cover; showCover = true; BMore.IsVisible = true; BMore.Content = L.T("searchalbum"); break;
+            case "artist":
+                if (Lib.Artists.FirstOrDefault(a => a.Name == p.Arg) is not { } ar) { Leave("artists"); return; }
+                tracks = ar.Tracks; title = Or(ar.Name, "unknownartist"); sub = L.F("nalbums", ar.Albums.Count); cover = ar.Cover; showCover = true; break;
+            case "playlist":
+                if (Lib.Playlists.FirstOrDefault(x => x.Id == p.Arg) is not { } pl) { Leave("songs"); return; }
+                tracks = Lib.TracksOf(pl); title = pl.Title; cover = tracks.FirstOrDefault(t => t.Cover != null)?.Cover; showCover = tracks.Count > 0; break;
+            case "device":
+                if (_devices.FirstOrDefault(d => d.Root == p.Arg) is not { } dev) { Leave("songs"); return; }
+                title = dev.Name; info = L.F("free", Fmt.Size(dev.Free), Fmt.Size(dev.Total)); BMore.IsVisible = _manual.Contains(dev.Root); BMore.Content = L.T("eject");
+                if (_deviceTracks.TryGetValue(dev.Root, out var dt))
+                {
+                    tracks = dt;
+                    info = _loading.Contains(dev.Root) ? (dt.Count > 0 ? $"{Info(dt)} · {L.T("reading")}" : L.T("reading")) : Info(dt) + " · " + info;
+                }
+                else { info = L.T("reading"); LoadDevice(dev); }
+                break;
+        }
+        if (_sort != null && !tiles)
+        {
+            var c = StringComparer.CurrentCultureIgnoreCase;
+            IOrderedEnumerable<Track> By<TK>(Func<Track, TK> k, IComparer<TK>? cmp = null) => _desc ? tracks.OrderByDescending(k, cmp) : tracks.OrderBy(k, cmp);
+            tracks = (_sort switch
+            {
+                "title" => By(t => t.DisplayTitle, c), "artist" => By(t => t.Artist, c).ThenBy(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo), "album" => By(t => t.Album, c).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo),
+                "rating" => By(t => t.Rating), "format" => By(t => Fmt.Format(t), c), _ => By(t => t.Duration)
+            }).ToList();
+        }
+        foreach (var b in Heads.Children.OfType<Button>()) b.Content = L.T((string)b.Tag!) + ((string)b.Tag! == _sort ? _desc ? " ▾" : " ▴" : "");
+        var cur = Player.Current; var useNo = p.Kind == "album" && _sort == null;
+        _rows = tiles ? [] : new ObservableCollection<TrackRow>(tracks.Select((t, i) => new TrackRow(t, useNo && t.TrackNo > 0 ? t.TrackNo : i + 1, _ => Lib.MarkDirty()) { IsCurrent = t == cur }));
+        HeadTitle.Text = title; HeadSub.Text = sub; HeadSub.IsVisible = sub != ""; HeadInfo.Text = info != "" ? info : Info(tracks); HeadCover.IsVisible = showCover; HeadCover.Source = cover;
+        BBack.IsVisible = _back.Count > 0; TrackPane.IsVisible = !tiles; Tiles.IsVisible = tiles;
+        var off = Tracks.Scroll?.Offset; Tracks.ItemsSource = _rows; _tileWidth = 0; LayoutTiles();
+        if (scrollTop) { if (_rows.Count > 0) Tracks.ScrollIntoView(0); }
+        else { foreach (var r in _rows) if (selected!.Contains(r.T.Id)) Tracks.SelectedItems!.Add(r); if (off is { } o) Dispatcher.UIThread.Post(() => { if (Tracks.Scroll != null) Tracks.Scroll.Offset = o; }, DispatcherPriority.Loaded); }
+        var empty = tiles ? _tiles.Count == 0 : _rows.Count == 0; Empty.IsVisible = empty; if (empty) TrackPane.IsVisible = false;
+        BPlayAll.IsVisible = BShuffleAll.IsVisible = !empty; EmptyText.Text = Lib.Tracks.Count == 0 && p.Kind != "device" ? L.T("empty") : L.T("emptylist"); BEmptyImport.IsVisible = Lib.Tracks.Count == 0 && p.Kind != "device";
+    }
+    void Leave(string to) { while (_back.Count > 0 && _back.Peek().Kind is "album" or "artist") _back.Pop(); Show(new Page(to), true); }
+
+    void LayoutTiles()
+    {
+        if (!Tiles.IsVisible) { Tiles.ItemsSource = null; return; }
+        var avail = Tiles.Bounds.Width - 40; if (avail < 200) avail = Math.Max(400, ClientSize.Width - 290); if (Math.Abs(avail - _tileWidth) < 1) return;
+        _tileWidth = avail; var n = Math.Max(2, (int)(avail / 180)); var w = Math.Floor(avail / n);
+        Tiles.ItemsSource = _tiles.Chunk(n).Select(c => new TileRow { Items = c.Select(t => new Tile { Title = t.Title, Sub = t.Sub, Cover = t.Cover, Target = t.Target, Width = w, Radius = t.Radius }).ToList() }).ToList();
+    }
+    void OnTile(object? s, RoutedEventArgs e) { if ((s as Control)?.DataContext is Tile t) Go(t.Target); }
+
+    // ---- selection and playing ----
+    static TrackRow? RowOf(object? src) => (src as Control)?.DataContext as TrackRow;
+    List<Track> Selected() => Tracks.SelectedItems?.OfType<TrackRow>().OrderBy(r => _rows.IndexOf(r)).Select(r => r.T).ToList() ?? [];
+    void PlayRow(TrackRow r) => PlayTracks(_rows.Select(x => x.T), _rows.IndexOf(r));
+    void PlayTracks(IEnumerable<Track> l, int i) { Player.Play(l, i); Lib.MarkDirty(); }
+
+    void OnTrackKey(object? s, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Tracks.SelectedItem is TrackRow r) { PlayRow(r); e.Handled = true; }
+        else if (e.Key is Key.Delete or Key.Back) { DeleteSelected(); e.Handled = true; }
+        else if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Up or Key.Down && _page.Kind == "playlist") { MoveInPlaylist(e.Key == Key.Up ? -1 : 1); e.Handled = true; }
+    }
+    void OnKey(object? s, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None && FocusManager?.GetFocusedElement() is not (TextBox or Button)) { Player.Toggle(); e.Handled = true; }
+        else if (e.Key == Key.MediaPlayPause) { Player.Toggle(); e.Handled = true; } else if (e.Key == Key.MediaNextTrack) { Player.Next(); e.Handled = true; } else if (e.Key == Key.MediaPreviousTrack) { Player.Previous(); e.Handled = true; }
+    }
+
+    // ---- devices ----
+    bool _polling;
+    async void PollDevices()
+    {
+        if (_polling) return; _polling = true;
+        try
+        {
+            var manual = _manual.ToList(); var found = await Task.Run(() => Device.DetectAll().Concat(manual.Where(Directory.Exists).Select(Device.Manual)).DistinctBy(d => d.Root).ToList());
+            if (found.Select(d => d.Root).SequenceEqual(_devices.Select(d => d.Root))) return;
+            foreach (var gone in _devices.Where(d => found.All(f => f.Root != d.Root)))
+            {
+                _deviceTracks.Remove(gone.Root);
+                if (_deviceCts.Remove(gone.Root, out var gcts)) { gcts.Cancel(); gcts.Dispose(); }
+            }
+            _devices.Clear(); _devices.AddRange(found); BuildNav(); if (_page.Kind == "device" && found.All(f => f.Root != _page.Arg)) Leave("songs");
+        }
+        finally { _polling = false; }
+    }
+    readonly HashSet<string> _loading = [];
+    readonly Dictionary<string, CancellationTokenSource> _deviceCts = [];
+    async void LoadDevice(Device d)
+    {
+        if (!_loading.Add(d.Root)) return;
+        var cts = new CancellationTokenSource();
+        if (_deviceCts.TryGetValue(d.Root, out var old)) { old.Cancel(); old.Dispose(); }
+        _deviceCts[d.Root] = cts;
+        _deviceTracks[d.Root] = [];
+        try
+        {
+            var cachePath = Lib.Paths.DeviceCache(d.Root);
+            await Task.Run(() => d.ReadTracks(Lib.Covers, batch => Dispatcher.UIThread.Post(() =>
+            {
+                if (!_deviceTracks.TryGetValue(d.Root, out var list)) return;
+                var startIdx = list.Count;
+                list.AddRange(batch);
+                if (_page != new Page("device", d.Root)) return;
+                if (_sort != null || _rows.Count == 0) { Show(_page, false); return; }
+                var cur = Player.Current;
+                for (var i = 0; i < batch.Count; i++)
+                    _rows.Add(new TrackRow(batch[i], startIdx + i + 1, _ => Lib.MarkDirty()) { IsCurrent = batch[i] == cur });
+                HeadInfo.Text = $"{Info(list)} · {L.T("reading")}";
+            }), cachePath, cts.Token), cts.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { _deviceTracks[d.Root] = []; Status(L.F("errorx", e.Message)); }
+        finally
+        {
+            _loading.Remove(d.Root);
+            if (_deviceCts.TryGetValue(d.Root, out var curCts) && curCts == cts) _deviceCts.Remove(d.Root);
+            cts.Dispose();
+        }
+        if (_page == new Page("device", d.Root)) Show(_page, false);
+    }
+    async void PickDevice() { var f = await StorageProvider.OpenFolderPickerAsync(new()); if (f.FirstOrDefault()?.TryGetLocalPath() is { } p) AddDevice(p); }
+    internal void AddDevice(string p) { if (!_manual.Contains(p)) _manual.Add(p); if (_devices.All(d => d.Root != p)) _devices.Add(Device.Manual(p)); BuildNav(); Go(new("device", p)); }
+    Device? CurrentDevice => _page.Kind == "device" ? _devices.FirstOrDefault(d => d.Root == _page.Arg) : null;
+}

@@ -1,0 +1,24 @@
+# Build outputs
+bin/
+obj/
+build/
+dist/
+*.pdb
+*.tmp
+res.txt
+
+# IDEs & editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# Proprietary runtime assets (not committed to source)
+src/MusicCenter.App/dsee/*.bin
+*.dll.bak
+
+# OS files
+.DS_Store
+Thumbs.db

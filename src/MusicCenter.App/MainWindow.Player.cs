@@ -1,0 +1,174 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using MusicCenter.Core;
+using Track = MusicCenter.Core.Track;
+namespace MusicCenter.App;
+
+public partial class MainWindow
+{
+    bool _dragging, _setting;
+
+    void InitPlayer()
+    {
+        var s = Lib.Settings;
+        Player.DseeFactory = CreateDseeForTrack;
+        Player.SetRepeat(s.Repeat); Player.SetShuffle(s.Shuffle); Player.SetDevice(s.OutputDevice); ApplyEq(); ApplyVolume(); ApplyAudioEffects();
+        BPlay.Click += (_, _) => Player.Toggle(); BNext.Click += (_, _) => Player.Next(); BPrev.Click += (_, _) => Player.Previous();
+        BShuffle.Click += (_, _) => SetShuffle(!Player.Shuffle); BRepeat.Click += (_, _) => { var r = (RepeatMode)(((int)Player.Repeat + 2) % 3); Player.SetRepeat(r); s.Repeat = r; Lib.MarkDirty(); };
+        BMute.Click += (_, _) => { s.Muted = !s.Muted; ApplyVolume(); Lib.MarkDirty(); };
+        Vol.Value = s.Volume; Vol.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) { s.Volume = Vol.Value; s.Muted = false; ApplyVolume(); Lib.MarkDirty(); } };
+        Vol.PointerWheelChanged += (_, e) => { Vol.Value += Math.Sign(e.Delta.Y) * .03; e.Handled = true; };
+        BDsee.Click += (_, _) => { s.DseeEnabled = !s.DseeEnabled; Lib.MarkDirty(); ReloadCurrentForDsee(); };
+        BEq.Click += (_, _) => ShowEq(); BOut.Click += (_, _) => ShowOutputs(); BQueue.Click += (_, _) => ShowQueue();
+        NowPlaying.DoubleTapped += (_, _) => { if (Player.Current is { } t) GoAlbum(t); };
+
+        Seek.AddHandler(PointerPressedEvent, (_, _) => _dragging = true, RoutingStrategies.Tunnel);
+        Seek.AddHandler(PointerReleasedEvent, (_, _) => { if (_dragging) { _dragging = false; var v = Seek.Value; Player.Seek(v); UpdateTime(); } }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, true);
+        Seek.AddHandler(PointerCaptureLostEvent, (_, _) => { if (_dragging) { _dragging = false; var v = Seek.Value; Player.Seek(v); UpdateTime(); } });
+        Seek.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty && !_setting) { if (_dragging) TimeText.Text = $"{Fmt.Time(Seek.Value)} / {Fmt.Time(Seek.Maximum)}"; else Player.Seek(Seek.Value); } };
+
+        Player.Changed += UpdateNow; Player.QueueChanged += () => Lib.MarkDirty();
+        Player.Played += t => { t.PlayCount++; t.LastPlayed = DateTime.UtcNow; Lib.MarkDirty(); };
+        Player.Failed += (t, m) => Status(L.F("cannotplay", t.DisplayTitle, m));
+        _tick.Tick += (_, _) => { if (WindowState != WindowState.Minimized) UpdateTime(); }; PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) UpdateTime(); }; UpdateNow();
+    }
+    void SetShuffle(bool on) { Player.SetShuffle(on); Lib.Settings.Shuffle = on; Lib.MarkDirty(); }
+    void ApplyVolume()
+    {
+        // Squared: loudness follows the slider more evenly than raw amplitude.
+        var v = Lib.Settings.Muted ? 0 : Lib.Settings.Volume; Player.Pipe.Volume = v * v; MuteIcon.Data = Geo(v == 0 ? "IMute" : "IVolume");
+    }
+    void ApplyEq() { var s = Lib.Settings; Player.Pipe.Eq.Set(s.EqEnabled, s.EqPregain, s.EqBands); BEq.Classes.Set("on", s.EqEnabled); }
+    internal void ReloadCurrentForDsee()
+    {
+        ApplyAudioEffects();
+        if (Player.Loaded && Player.Index >= 0)
+        {
+            var was = Player.Playing;
+            var pos = Player.Position;
+            Player.JumpTo(Player.Index);
+            if (pos > 0.5) Player.Seek(pos);
+            if (!was && Player.Playing) Player.Toggle();
+        }
+    }
+    internal void ApplyAudioEffects()
+    {
+        var s = Lib.Settings;
+        Player.Pipe.Normalizer.Enabled = s.NormalizerEnabled;
+        Player.Pipe.CrossfadeSeconds = s.CrossfadeSeconds;
+        BDsee.Classes.Set("on", s.DseeEnabled);
+        var wantMode = s.OutputMode switch { "exclusive" => AudioOutputMode.Exclusive, "asio" when OperatingSystem.IsWindows() => AudioOutputMode.Asio, _ => AudioOutputMode.Shared };
+        if (Player.OutputMode != wantMode) { Player.SetOutputMode(wantMode); s.OutputDevice = null; }
+        var wantDsd = s.DsdMode switch { "native" => DsdMode.Native, "dop" => DsdMode.Dop, "pcm" => DsdMode.Pcm, _ => DsdMode.Auto };
+        if (Player.DsdMode != wantDsd) Player.SetDsdMode(wantDsd);
+    }
+    DseeUltimatePipeline? CreateDseeForTrack(Track t)
+    {
+        var s = Lib.Settings;
+        if (!s.DseeEnabled || t.SampleRate > 48000) return null;
+        var wdir = DseeWeightSelector.FindWeightsDir(s.DseeWeightsDir);
+        if (wdir == null) return null;
+        var sel = DseeWeightSelector.Resolve(wdir, t.Path, t.Codec, t.Bitrate, t.SampleRate);
+        int rate = s.DseeOutputRate is 48000 or 96000 or 192000 ? s.DseeOutputRate : 96000;
+        return new DseeUltimatePipeline(sel.DsxParamPath, sel.DrangeparaPath, new DseeConfig { OutputRate = rate, CutoffBand = sel.CutoffBand });
+    }
+
+    void UpdateNow()
+    {
+        var t = Player.Current; PlayIcon.Data = Geo(Player.Playing ? "IPause" : "IPlay");
+        NowTitle.Text = t?.DisplayTitle ?? "";
+        var dsdTag = Player.ActiveDsdKind is { } dk ? $" · {dk}" : "";
+        NowSub.Text = t == null ? "" : Or(t.Artist, "unknownartist") + (t.Album != "" ? " — " + t.Album : "") + dsdTag; NowHr.IsVisible = t?.IsHiRes == true; NowDsee.IsVisible = Player.DseeActive; NowCover.Source = t?.Cover; BDsee.Classes.Set("on", Lib.Settings.DseeEnabled);
+        NowTitle.MaxWidth = Math.Max(120, ClientSize.Width - 760);
+        Title = t == null ? "Music Center" : $"{t.DisplayTitle} – {Or(t.Artist, "unknownartist")}";
+        BShuffle.Classes.Set("on", Player.Shuffle); BRepeat.Classes.Set("on", Player.Repeat != RepeatMode.Off); RepeatOne.IsVisible = Player.Repeat == RepeatMode.One;
+        var rt = L.T("repeat" + (int)Player.Repeat); ToolTip.SetTip(BRepeat, rt); Avalonia.Automation.AutomationProperties.SetName(BRepeat, rt);
+        _setting = true; Seek.Maximum = Math.Max(1, t?.Duration ?? 1); Seek.IsEnabled = t != null; _setting = false;
+        foreach (var r in _rows) r.IsCurrent = r.T == t;
+        if (Player.Playing) _tick.Start(); else _tick.Stop(); UpdateTime();
+    }
+    void UpdateTime()
+    {
+        var t = Player.Current; if (t == null) { TimeText.Text = ""; _setting = true; Seek.Value = 0; _setting = false; return; }
+        if (_dragging) return; var p = Math.Min(Player.Position, t.Duration); _setting = true; Seek.Value = p; _setting = false; TimeText.Text = $"{Fmt.Time(Math.Floor(p))} / {Fmt.Time(t.Duration)}";
+    }
+    void RestoreQueue()
+    {
+        var s = Lib.Settings; var cur = s.QueueIndex >= 0 && s.QueueIndex < s.Queue.Count ? s.Queue[s.QueueIndex] : null; var l = s.Queue.Select(Lib.Find).OfType<Track>().ToList(); if (l.Count == 0) return;
+        Player.Play(l, Math.Max(0, l.FindIndex(t => t.Id == cur)), false);
+    }
+
+    void Popup(Control anchor, Control content) { var f = new Flyout { Content = content, Placement = PlacementMode.BottomEdgeAlignedRight }; f.ShowAt(anchor); }
+
+    void ShowOutputs()
+    {
+        var m = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        void AddMode(string k, string id)
+        {
+            var i = new MenuItem { Header = L.T(k), ToggleType = MenuItemToggleType.Radio, IsChecked = Lib.Settings.OutputMode == id };
+            i.Click += (_, _) => { Lib.Settings.OutputMode = id; Lib.Settings.OutputDevice = null; Lib.MarkDirty(); ApplyAudioEffects(); };
+            m.Items.Add(i);
+        }
+        AddMode("modeshared", "shared"); AddMode("modeexclusive", "exclusive");
+        if (OperatingSystem.IsWindows()) AddMode("modeasio", "asio");
+        m.Items.Add(new Separator());
+        void Add(string text, string? id) { var i = new MenuItem { Header = text, ToggleType = MenuItemToggleType.Radio, IsChecked = Player.Device == id }; i.Click += (_, _) => { Player.SetDevice(id); Lib.Settings.OutputDevice = id; Lib.MarkDirty(); }; m.Items.Add(i); }
+        Add(L.T("default"), null); foreach (var (n, _) in Player.Outputs()) Add(n, n);
+        m.ShowAt(BOut);
+    }
+
+    void ShowEq()
+    {
+        var s = Lib.Settings; var busy = false; var sliders = new Slider[11];
+        var on = new CheckBox { Content = L.T("onoff"), IsChecked = s.EqEnabled }; var combo = new ComboBox { MinWidth = 190 };
+        void Fill() { busy = true; combo.ItemsSource = Equalizer.Presets.Concat(s.UserPresets).Select(p => p.Name).Append(L.T("custom")).ToList(); combo.SelectedItem = Equalizer.Presets.Concat(s.UserPresets).Any(p => p.Name == s.EqPreset) ? s.EqPreset : L.T("custom"); busy = false; }
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("48,16,46,46,46,46,46,46,46,46,46,46"), RowDefinitions = new RowDefinitions("170,Auto,Auto"), Margin = new Thickness(0, 14, 0, 0) };
+        for (var i = 0; i < 11; i++)
+        {
+            var b = i - 1; var col = i == 0 ? 0 : i + 1; var val = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center };
+            var name = i == 0 ? L.T("pregain") : Equalizer.Frequencies[b] >= 1000 ? $"{Equalizer.Frequencies[b] / 1000:0}k" : $"{Equalizer.Frequencies[b]:0}"; var lbl = new TextBlock { Text = name, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center }; lbl.Classes.Add("sec");
+            var sl = sliders[i] = new Slider { Orientation = Orientation.Vertical, Minimum = -12, Maximum = 12, Value = i == 0 ? s.EqPregain : s.EqBands[b], TickFrequency = .5, IsSnapToTickEnabled = false, HorizontalAlignment = HorizontalAlignment.Center, Height = 165 };
+            Avalonia.Automation.AutomationProperties.SetName(sl, name); val.Text = $"{sl.Value:+0.0;-0.0;0}";
+            sl.PropertyChanged += (_, e) => { if (e.Property != RangeBase.ValueProperty) return; val.Text = $"{sl.Value:+0.0;-0.0;0}"; if (busy) return; if (b < 0) s.EqPregain = (float)sl.Value; else s.EqBands[b] = (float)sl.Value; s.EqPreset = ""; s.EqEnabled = true; on.IsChecked = true; Fill(); ApplyEq(); Lib.MarkDirty(); };
+            Grid.SetColumn(sl, col); Grid.SetColumn(val, col); Grid.SetRow(val, 1); Grid.SetColumn(lbl, col); Grid.SetRow(lbl, 2); g.Children.AddRange([sl, val, lbl]);
+        }
+        on.IsCheckedChanged += (_, _) => { s.EqEnabled = on.IsChecked == true; ApplyEq(); Lib.MarkDirty(); };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (busy || combo.SelectedItem is not string n || Equalizer.Presets.Concat(s.UserPresets).FirstOrDefault(p => p.Name == n) is not { } p) return;
+            busy = true; s.EqPreset = n; s.EqPregain = p.Pregain; s.EqBands = [.. p.Bands]; s.EqEnabled = true; on.IsChecked = true; sliders[0].Value = p.Pregain; for (var i = 0; i < 10; i++) sliders[i + 1].Value = p.Bands[i]; busy = false; ApplyEq(); Lib.MarkDirty();
+        };
+        var save = new Button { Content = L.T("savepreset") }; save.Click += async (_, _) =>
+        {
+            var n = await Dialogs.Prompt(this, L.T("savepreset"), L.T("presetname"), ""); if (n == null || Equalizer.Presets.Any(p => p.Name == n)) return;
+            s.UserPresets.RemoveAll(p => p.Name == n); s.UserPresets.Add(new EqPreset { Name = n, Pregain = s.EqPregain, Bands = [.. s.EqBands] }); s.EqPreset = n; Fill(); Lib.MarkDirty();
+        };
+        Fill(); var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { on, combo, save } };
+        Popup(BEq, new StackPanel { Margin = new Thickness(6), Children = { top, g } });
+    }
+
+    void ShowQueue()
+    {
+        var lb = new ListBox { Width = 380, MaxHeight = 460, SelectionMode = SelectionMode.Multiple }; lb.Classes.Add("tracks");
+        lb.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<QueueRow>((r, _) =>
+        {
+            if (r == null) return null; var a = new TextBlock { Text = r.T.DisplayTitle, TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = r.Current ? FontWeight.SemiBold : FontWeight.Normal }; var b = new TextBlock { Text = Or(r.T.Artist, "unknownartist"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis }; b.Classes.Add("sec");
+            if (r.Current) a[!TextBlock.ForegroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("AccentText"); return new StackPanel { Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center, Children = { a, b } };
+        });
+        void Fill() { lb.ItemsSource = Player.Queue.Select((t, i) => new QueueRow(t, i, i == Player.Index)).ToList(); }
+        lb.DoubleTapped += (_, e) => { if ((e.Source as Control)?.DataContext is QueueRow r) Player.JumpTo(r.I); };
+        void Drop() { foreach (var i in lb.SelectedItems!.OfType<QueueRow>().Select(r => r.I).OrderDescending().ToList()) Player.RemoveAt(i); }
+        lb.KeyDown += (_, e) => { if (e.Key is Key.Delete or Key.Back) { Drop(); e.Handled = true; } };
+        var rm = new Button { Content = L.T("remove") }; rm.Click += (_, _) => Drop(); var cl = new Button { Content = L.T("clear") }; cl.Click += (_, _) => Player.Play([], 0, false);
+        var sv = new Button { Content = L.T("newplaylist") }; sv.Click += (_, _) => NewPlaylist(Player.Queue.ToList());
+        var f = new Flyout { Content = new StackPanel { Spacing = 10, Children = { new TextBlock { Text = L.T("queue"), FontSize = 16 }, lb, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { rm, cl, sv } } } }, Placement = PlacementMode.BottomEdgeAlignedRight };
+        Player.QueueChanged += Fill; Player.Changed += Fill; f.Closed += (_, _) => { Player.QueueChanged -= Fill; Player.Changed -= Fill; }; Fill(); f.ShowAt(BQueue);
+        if (Player.Index > 0) lb.ScrollIntoView(Player.Index);
+    }
+    sealed record QueueRow(Track T, int I, bool Current);
+}

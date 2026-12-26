@@ -106,6 +106,7 @@ public sealed class Settings
     public string TransferFormat { get; set; } = "original";
     public int TransferBitrate { get; set; } = 256;
     public string LastView { get; set; } = "songs";
+    public bool AlbumListView { get; set; }
     public List<string> Queue { get; set; } = [];
     public int QueueIndex { get; set; } = -1;
     /// <summary>Look up and analyse new songs in the background. Off until the user turns it on.</summary>

@@ -67,6 +67,7 @@
             <TextBlock Name="HeadInfo" Classes="sec" FontSize="13" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Name="BView" IsVisible="False" />
             <Button Name="BMore" Content="{a:T remove}" IsVisible="False" />
             <Button Name="BPlayAll" Classes="accent" Content="{a:T play}" /><Button Name="BShuffleAll" Content="{a:T shuffle}" />
           </StackPanel>
@@ -80,6 +81,7 @@
             </Grid>
           </Border>
           <ListBox Name="Tracks" Classes="tracks" SelectionMode="Multiple">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel VerticalAlignment="Top" /></ItemsPanelTemplate></ListBox.ItemsPanel>
             <ListBox.ItemTemplate><DataTemplate x:DataType="a:TrackRow">
               <Grid ColumnDefinitions="40,5*,3*,3*,96,120,70" Margin="12,0,16,0" Background="Transparent">
                 <Panel><TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" IsVisible="{Binding !IsCurrent}" /><PathIcon Data="{StaticResource IPlay}" Foreground="{DynamicResource Accent}" Width="12" Height="12" HorizontalAlignment="Left" IsVisible="{Binding IsCurrent}" /></Panel>
@@ -100,11 +102,25 @@
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="a:Tile">
                 <Button Classes="tile" Width="{Binding Width}" Click="OnTile" AutomationProperties.Name="{Binding Title}">
-                  <StackPanel Spacing="2"><a:CoverImage Source="{Binding Cover}" Width="{Binding Side}" Height="{Binding Side}" Radius="{Binding Radius}" Margin="0,0,0,6" />
+                  <StackPanel Spacing="2"><a:CoverImage Source="{Binding Cover}" Width="{Binding Side}" Height="{Binding Side}" Radius="{Binding Radius}" Decode="480" Margin="0,0,0,6" />
                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="Medium" /><TextBlock Text="{Binding Sub}" Classes="sec" TextTrimming="CharacterEllipsis" FontSize="12" /></StackPanel>
                 </Button>
               </DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
+          </DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <ListBox Name="AlbumList" Classes="tracks" IsVisible="False" SelectionMode="Single">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel VerticalAlignment="Top" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate><DataTemplate x:DataType="a:AlbumRow">
+            <Grid ColumnDefinitions="40,5*,3*,160" Margin="12,0,16,0" Background="Transparent">
+              <TextBlock Text="{Binding No}" Classes="cell sec" FontSize="12" />
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,14,0">
+                <a:CoverImage Source="{Binding A.Cover}" Width="40" Height="40" Radius="6" Decode="96" Margin="0,0,14,0" />
+                <DockPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"><Border Classes="hr" DockPanel.Dock="Right" Margin="8,0,0,0" IsVisible="{Binding A.IsHiRes}"><TextBlock Text="Hi-Res" /></Border><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="Medium" /></DockPanel>
+              </Grid>
+              <TextBlock Grid.Column="2" Classes="cell sec" Text="{Binding Artist}" />
+              <TextBlock Grid.Column="3" Classes="sec" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding Info}" FontSize="12" />
+            </Grid>
           </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
         </Panel>

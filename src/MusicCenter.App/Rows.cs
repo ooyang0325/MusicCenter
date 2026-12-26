@@ -18,6 +18,13 @@ public sealed class TrackRow(Track t, int no, Action<Track> rated) : INotifyProp
 }
 public sealed class Tile { public string Title { get; init; } = ""; public string Sub { get; init; } = ""; public string? Cover { get; init; } public Page Target { get; init; } = null!; public double Width { get; init; } public double Side => Width - 16; public double Radius { get; init; } = 12; }
 public sealed class TileRow { public IReadOnlyList<Tile> Items { get; init; } = []; }
+public sealed class AlbumRow(Album a, int no)
+{
+    public Album A => a; public int No => no;
+    public string Title => a.Title == "" ? L.T("unknownalbum") : a.Title;
+    public string Artist => a.IsCompilation ? L.T("various") : a.Artist == "" ? L.T("unknownartist") : a.Artist;
+    public string Info => (a.Year > 0 ? $"{a.Year} · " : "") + L.F("nsongs", a.Tracks.Count);
+}
 public sealed record Page(string Kind, string Arg = "");
 
 public static class Fmt

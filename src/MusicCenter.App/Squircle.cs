@@ -37,11 +37,13 @@ public static class Squircle
         c.Clip = Path(new Rect(sz), radius);
     }
 
-    public static PathGeometry Path(Rect rect, double radius)
+    public static Geometry Path(Rect rect, double radius)
     {
         double x = rect.X, y = rect.Y, w = rect.Width, h = rect.Height;
         double maxR = Math.Min(w, h) * 0.5;
         double r = Math.Min(radius, maxR);
+        if (r >= maxR - 0.5 && Math.Abs(w - h) < 1.0)
+            return new EllipseGeometry(rect);
         // Apple continuous corner entry distance ~ 1.528665 * r, clamped to half-side
         double d = Math.Min(maxR, r * 1.528665);
         double k1 = d * 0.62;  // collinear along straight edge -> kappa(0) = 0 (G2 smooth)

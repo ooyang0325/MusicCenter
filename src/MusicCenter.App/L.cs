@@ -86,6 +86,8 @@ public static class L
         ["dsdnative"] = ["原生 DSD 直連（ASIO / ALSA）", "Native DSD Direct (ASIO / ALSA)", "ネイティブDSD直結（ASIO / ALSA）"],
         ["dsddop"] = ["DoP（DSD over PCM，全平台獨佔）", "DoP (DSD over PCM, Exclusive)", "DoP（DSD over PCM、排他モード）"],
         ["dsdpcm"] = ["轉換為 PCM", "Convert to PCM", "PCMに変換"],
+        ["viewgrid"] = ["格狀檢視", "Grid View", "グリッド表示"],
+        ["viewlist"] = ["清單檢視", "List View", "リスト表示"],
     };
 }
 public sealed class TExtension(string key) : MarkupExtension { public override object ProvideValue(IServiceProvider s) => L.T(key); }

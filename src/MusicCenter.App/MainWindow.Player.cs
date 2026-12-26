@@ -27,8 +27,7 @@ public partial class MainWindow
         BDsee.Click += (_, _) => { s.DseeEnabled = !s.DseeEnabled; Lib.MarkDirty(); ReloadCurrentForDsee(); };
         BEq.Click += (_, _) => ShowEq(); BOut.Click += (_, _) => ShowOutputs(); BQueue.Click += (_, _) => ShowQueue();
         BLyrics.Click += (_, _) => { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); };
-        NowCover.Cursor = new Cursor(StandardCursorType.Hand);
-        NowCover.PointerPressed += (_, e) => { if (Player.Current != null) { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); e.Handled = true; } };
+        NowCoverBtn.PointerPressed += (_, e) => { if (Player.Current != null) { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); e.Handled = true; } };
         LyricsView.Bind(this);
         LyricsView.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) BLyrics.Classes.Set("on", LyricsView.IsVisible); };
         NowPlaying.DoubleTapped += (_, _) => { if (Player.Current is { } t) GoAlbum(t); };
@@ -121,7 +120,7 @@ public partial class MainWindow
         var t = Player.Current; PlayIcon.Data = Geo(Player.Playing ? "IPause" : "IPlay");
         NowTitle.Text = t?.DisplayTitle ?? "";
         var dsdTag = Player.ActiveDsdKind is { } dk ? $" · {dk}" : "";
-        NowSub.Text = t == null ? "" : Or(t.Artist, "unknownartist") + (t.Album != "" ? " — " + t.Album : "") + dsdTag; NowHr.IsVisible = t?.IsHiRes == true; NowDsee.IsVisible = Player.DseeActive; NowCover.Source = t?.Cover; BDsee.Classes.Set("on", Lib.Settings.DseeEnabled);
+        NowSub.Text = t == null ? "" : Or(t.Artist, "unknownartist") + (t.Album != "" ? " — " + t.Album : "") + dsdTag; NowHr.IsVisible = t?.IsHiRes == true; NowDsee.IsVisible = Player.DseeActive; NowCover.Source = t?.Cover; NowCoverBtn.Classes.Set("has-track", t != null); BDsee.Classes.Set("on", Lib.Settings.DseeEnabled);
         NowTitle.MaxWidth = Math.Max(120, ClientSize.Width - 760);
         Title = t == null ? "Music Center" : $"{t.DisplayTitle} – {Or(t.Artist, "unknownartist")}";
         BShuffle.Classes.Set("on", Player.Shuffle); BRepeat.Classes.Set("on", Player.Repeat != RepeatMode.Off); RepeatOne.IsVisible = Player.Repeat == RepeatMode.One;

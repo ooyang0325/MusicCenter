@@ -649,6 +649,30 @@ public static partial class Dialogs
         skipDsd.IsCheckedChanged += (_, _) => { d.CleanupSkipDsd = skipDsd.IsChecked == true; owner.ApplyDspSettings(); };
         root.Children.Add(skipDsd);
 
+        // 8b. DC Phase Linearizer & Vinyl Processor
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_analog_sec"));
+        root.Children.Add(Row("dsp_dcphase_mode", EnumCombo(d.DcPhaseMode, [
+            (DcPhaseLinearizerMode.Off, L.T("off")),
+            (DcPhaseLinearizerMode.ALow, "Type A Low (2 Hz / 40 Hz)"),
+            (DcPhaseLinearizerMode.AMid, "Type A Standard (4 Hz / 40 Hz)"),
+            (DcPhaseLinearizerMode.AHigh, "Type A High (8 Hz / 40 Hz)"),
+            (DcPhaseLinearizerMode.BLow, "Type B Low (2 Hz / 50 Hz)"),
+            (DcPhaseLinearizerMode.BMid, "Type B Standard (4 Hz / 50 Hz)"),
+            (DcPhaseLinearizerMode.BHigh, "Type B High (8 Hz / 50 Hz)")
+        ], v => { d.DcPhaseMode = v; owner.ApplyDspSettings(); })));
+        root.Children.Add(Row("dsp_dcphase_ch", EnumCombo(d.DcPhaseChannelMode, [
+            (DcPhaseChannelMode.Independent, L.T("dsp_dcphase_ind")),
+            (DcPhaseChannelMode.Joint, L.T("dsp_dcphase_joint"))
+        ], v => { d.DcPhaseChannelMode = v; owner.ApplyDspSettings(); })));
+        root.Children.Add(Row("dsp_vinyl_mode", EnumCombo(d.VinylMode, [
+            (VinylProcessorMode.Off, L.T("off")),
+            (VinylProcessorMode.Full, L.T("dsp_vinyl_full")),
+            (VinylProcessorMode.Arm, L.T("dsp_vinyl_arm")),
+            (VinylProcessorMode.Platter, L.T("dsp_vinyl_platter")),
+            (VinylProcessorMode.Surface, L.T("dsp_vinyl_surface"))
+        ], v => { d.VinylMode = v; owner.ApplyDspSettings(); })));
+
         // 9. Dithering & Noise Shaping
         root.Children.Add(Sep());
         root.Children.Add(Sec("dsp_dither_sec"));

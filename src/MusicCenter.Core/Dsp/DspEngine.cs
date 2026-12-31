@@ -58,6 +58,11 @@ public sealed class DspSettings
     public double AdaptiveBassSteepness { get; set; } = 1.0;
     public double AdaptiveTrebleSteepness { get; set; } = 1.0;
     public double AdaptiveMaxBoostDb { get; set; } = 12.0;
+
+    public DcPhaseLinearizerMode DcPhaseMode { get; set; } = DcPhaseLinearizerMode.Off;
+    public DcPhaseChannelMode DcPhaseChannelMode { get; set; } = DcPhaseChannelMode.Independent;
+
+    public VinylProcessorMode VinylMode { get; set; } = VinylProcessorMode.Off;
 }
 
 /// <summary>
@@ -81,6 +86,8 @@ public sealed class DspEngine
     public Bs2bCrossfeed Crossfeed { get; } = new();
     public Iso226AdaptiveLoudness AdaptiveLoudness { get; } = new();
     public SpeakerSetupProcessor SpeakerSetup { get; } = new();
+    public DcPhaseLinearizer DcPhase { get; } = new();
+    public VinylProcessor Vinyl { get; } = new();
     public SmoothRampLimiter Limiter { get; } = new();
     public DitherNoiseShaper Dither { get; } = new();
     public ClippingDetector Clipping { get; } = new();
@@ -112,6 +119,8 @@ public sealed class DspEngine
                 || s.CrossfeedPreset != CrossfeedPreset.Off
                 || s.AdaptiveLoudnessEnabled
                 || s.SpeakerSetupEnabled
+                || s.DcPhaseMode != DcPhaseLinearizerMode.Off
+                || s.VinylMode != VinylProcessorMode.Off
                 || s.LimiterEnabled
                 || s.Dither != DitherType.None
                 || s.NoiseShaper != NoiseShaperType.None;
@@ -176,6 +185,9 @@ public sealed class DspEngine
             SpeakerSetup.LeftDistanceCm = cfg.LeftDistanceCm;
             SpeakerSetup.RightDistanceCm = cfg.RightDistanceCm;
 
+            DcPhase.Set(cfg.DcPhaseMode, cfg.DcPhaseChannelMode);
+            Vinyl.Set(cfg.VinylMode);
+
             Limiter.Enabled = cfg.LimiterEnabled;
             Limiter.ThresholdDb = cfg.LimiterThresholdDb;
 
@@ -204,6 +216,8 @@ public sealed class DspEngine
             Crossfeed.Configure(sampleRate);
             AdaptiveLoudness.Configure(sampleRate);
             SpeakerSetup.Configure(sampleRate);
+            DcPhase.Configure(sampleRate);
+            Vinyl.Configure(sampleRate);
             Limiter.Configure(sampleRate);
             Dither.Configure(sampleRate);
             Clipping.Reset();
@@ -255,6 +269,12 @@ public sealed class DspEngine
 
         // 9. Speaker Setup
         SpeakerSetup.Process(interleaved);
+
+        // 9b. DC Phase Linearizer (Low-Frequency Phase Shaper)
+        DcPhase.Process(interleaved);
+
+        // 9c. Vinyl Processor
+        Vinyl.Process(interleaved);
 
         // 10. Smooth Ramp Limiter
         Limiter.Process(interleaved);

@@ -166,6 +166,28 @@ public static class SignalPath
                 overall = Combine(overall, SignalQuality.Enhanced);
             }
 
+            if (dspCfg.DcPhaseMode != DcPhaseLinearizerMode.Off)
+            {
+                var modeName = dspCfg.DcPhaseMode switch
+                {
+                    DcPhaseLinearizerMode.ALow => "Type A Low",
+                    DcPhaseLinearizerMode.AMid => "Type A Standard",
+                    DcPhaseLinearizerMode.AHigh => "Type A High",
+                    DcPhaseLinearizerMode.BLow => "Type B Low",
+                    DcPhaseLinearizerMode.BMid => "Type B Standard",
+                    DcPhaseLinearizerMode.BHigh => "Type B High",
+                    _ => dspCfg.DcPhaseMode.ToString()
+                };
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "DC Phase Linearizer", $"{modeName} · {dspCfg.DcPhaseChannelMode}", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.VinylMode != VinylProcessorMode.Off)
+            {
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "Vinyl Processor", $"Mode: {dspCfg.VinylMode}", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
             if (dspCfg.LimiterEnabled)
             {
                 var limDetail = $"Threshold {dspCfg.LimiterThresholdDb:0.0} dB" + (dsp.Limiter.LimitingActive ? " · Active" : "");

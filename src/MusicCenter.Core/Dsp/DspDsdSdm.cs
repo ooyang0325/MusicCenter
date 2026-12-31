@@ -1,0 +1,595 @@
+namespace MusicCenter.Core;
+
+/// <summary>
+/// Out-of-band ultrasonic noise low-pass filter options for DSD-to-PCM decimation.
+/// </summary>
+public enum DsdPcmNoiseFilter
+{
+    Low30k,
+    Normal50k,
+    High70k,
+    Ultra100k,
+    Flat
+}
+
+/// <summary>
+/// Roon-style 6-stage x 256-entry lookup-table 8:1 DSD-to-PCM decimator
+/// using a 48-tap symmetric Kaiser-windowed FIR and optional 4th-order Butterworth noise filter.
+/// </summary>
+public sealed class DsdLutDecimator
+{
+    private const int FirTaps = 48;
+    private const int ByteStages = 6;
+
+    private readonly double[,] _lut = new double[ByteStages, 256];
+    private readonly byte[] _bufL = new byte[ByteStages];
+    private readonly byte[] _bufR = new byte[ByteStages];
+
+    private BiquadSection _bqL1, _bqL2;
+    private BiquadSection _bqR1, _bqR2;
+    private bool _bypassFilter;
+
+    public double GainDb { get; private set; } = 6.0;
+
+    public DsdLutDecimator()
+    {
+        Configure(2822400, msbFirst: true);
+    }
+
+    public void Configure(int dsdRate, bool msbFirst, DsdPcmNoiseFilter filter = DsdPcmNoiseFilter.Normal50k, double gainDb = 6.0)
+    {
+        if (dsdRate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(dsdRate));
+
+        GainDb = gainDb;
+        double gainLinear = Math.Pow(10.0, gainDb / 20.0);
+
+        Span<double> taps = stackalloc double[FirTaps];
+        BuildKaiserFir(taps, fcNorm: 0.032, beta: 8.5);
+
+        for (int stage = 0; stage < ByteStages; stage++)
+        {
+            int tapBase = stage * 8;
+            for (int b = 0; b < 256; b++)
+            {
+                double sum = 0.0;
+                for (int bit = 0; bit < 8; bit++)
+                {
+                    int bitVal = msbFirst ? ((b >> (7 - bit)) & 1) : ((b >> bit) & 1);
+                    sum += (bitVal != 0 ? 1.0 : -1.0) * taps[tapBase + bit];
+                }
+                _lut[stage, b] = sum * gainLinear;
+            }
+        }
+
+        double pcmRate = dsdRate / 8.0;
+        double cutoffHz = filter switch
+        {
+            DsdPcmNoiseFilter.Low30k => 30000.0,
+            DsdPcmNoiseFilter.Normal50k => 50000.0,
+            DsdPcmNoiseFilter.High70k => 70000.0,
+            DsdPcmNoiseFilter.Ultra100k => 100000.0,
+            _ => 0.0
+        };
+
+        _bypassFilter = filter == DsdPcmNoiseFilter.Flat || cutoffHz <= 0.0;
+        if (!_bypassFilter)
+        {
+            double clampedCutoff = Math.Min(cutoffHz, pcmRate * 0.45);
+            // 4th-order Butterworth: two cascaded 2nd-order sections
+            const double q1 = 0.541196100146197;
+            const double q2 = 1.3065629648763766;
+            _bqL1.SetLowPass(clampedCutoff, pcmRate, q1);
+            _bqL2.SetLowPass(clampedCutoff, pcmRate, q2);
+            _bqR1.SetLowPass(clampedCutoff, pcmRate, q1);
+            _bqR2.SetLowPass(clampedCutoff, pcmRate, q2);
+        }
+
+        Reset();
+    }
+
+    public int Process(ReadOnlySpan<byte> dsdLeft, ReadOnlySpan<byte> dsdRight, Span<double> pcmInterleaved)
+    {
+        int frames = Math.Min(Math.Min(dsdLeft.Length, dsdRight.Length), pcmInterleaved.Length / 2);
+        if (frames <= 0)
+            return 0;
+
+        for (int i = 0; i < frames; i++)
+        {
+            double sL = DecimateByte(_bufL, dsdLeft[i]);
+            double sR = DecimateByte(_bufR, dsdRight[i]);
+
+            if (!_bypassFilter)
+            {
+                sL = _bqL2.Process(_bqL1.Process(sL));
+                sR = _bqR2.Process(_bqR1.Process(sR));
+            }
+
+            pcmInterleaved[2 * i] = sL;
+            pcmInterleaved[2 * i + 1] = sR;
+        }
+
+        return frames * 2;
+    }
+
+    public void Reset()
+    {
+        // 0x66 (01100110) is a zero-DC bit-palindrome so msbFirst and lsbFirst idle states match identically
+        Array.Fill(_bufL, (byte)0x66);
+        Array.Fill(_bufR, (byte)0x66);
+        _bqL1.Reset();
+        _bqL2.Reset();
+        _bqR1.Reset();
+        _bqR2.Reset();
+    }
+
+    private double DecimateByte(byte[] buf, byte nextByte)
+    {
+        buf[0] = buf[1];
+        buf[1] = buf[2];
+        buf[2] = buf[3];
+        buf[3] = buf[4];
+        buf[4] = buf[5];
+        buf[5] = nextByte;
+
+        return _lut[0, buf[0]]
+             + _lut[1, buf[1]]
+             + _lut[2, buf[2]]
+             + _lut[3, buf[3]]
+             + _lut[4, buf[4]]
+             + _lut[5, buf[5]];
+    }
+
+    private static void BuildKaiserFir(Span<double> taps, double fcNorm, double beta)
+    {
+        int n = taps.Length;
+        double m = (n - 1) * 0.5;
+        double i0Beta = BesselI0(beta);
+        double sum = 0.0;
+
+        for (int i = 0; i < n; i++)
+        {
+            double k = i - m;
+            double sinc = Math.Abs(k) < 1e-12
+                ? 2.0 * fcNorm
+                : Math.Sin(2.0 * Math.PI * fcNorm * k) / (Math.PI * k);
+
+            double r = (2.0 * i / (n - 1)) - 1.0;
+            double w = BesselI0(beta * Math.Sqrt(Math.Max(0.0, 1.0 - r * r))) / i0Beta;
+            double h = sinc * w;
+            taps[i] = h;
+            sum += h;
+        }
+
+        double invSum = 1.0 / sum;
+        for (int i = 0; i < n; i++)
+            taps[i] *= invSum;
+    }
+
+    private static double BesselI0(double x)
+    {
+        double sum = 1.0;
+        double term = 1.0;
+        double y = 0.25 * x * x;
+        int k = 1;
+        while (term > 1e-15 * sum)
+        {
+            term *= y / (k * k);
+            sum += term;
+            k++;
+        }
+        return sum;
+    }
+
+    private struct BiquadSection
+    {
+        private double _b0, _b1, _b2, _a1, _a2;
+        private double _z1, _z2;
+
+        public void SetLowPass(double fc, double fs, double q)
+        {
+            double w0 = 2.0 * Math.PI * fc / fs;
+            double cosW0 = Math.Cos(w0);
+            double sinW0 = Math.Sin(w0);
+            double alpha = sinW0 / (2.0 * q);
+
+            double a0Inv = 1.0 / (1.0 + alpha);
+            double b1 = (1.0 - cosW0) * a0Inv;
+            _b0 = 0.5 * b1;
+            _b1 = b1;
+            _b2 = _b0;
+            _a1 = (-2.0 * cosW0) * a0Inv;
+            _a2 = (1.0 - alpha) * a0Inv;
+        }
+
+        public double Process(double x)
+        {
+            double y = _b0 * x + _z1;
+            _z1 = _b1 * x - _a1 * y + _z2;
+            _z2 = _b2 * x - _a2 * y;
+            return y;
+        }
+
+        public void Reset()
+        {
+            _z1 = 0.0;
+            _z2 = 0.0;
+        }
+    }
+}
+
+/// <summary>
+/// Sigma-Delta Modulator topologies for PCM-to-DSD conversion.
+/// </summary>
+public enum SdmModulatorType
+{
+    Off,
+    Dsd5,
+    Asdm5,
+    Dsd7,
+    Asdm7,
+    Asdm7Ec
+}
+
+/// <summary>
+/// Standard DSD target rates (44.1 kHz family base values; 48 kHz family aligns automatically).
+/// </summary>
+public enum SdmRate
+{
+    Dsd64 = 2822400,
+    Dsd128 = 5644800,
+    Dsd256 = 11289600,
+    Dsd512 = 22579200
+}
+
+/// <summary>
+/// Real-time PCM-to-DSD Sigma-Delta Modulator supporting 5th/7th-order CRFB topologies,
+/// HQPlayer-style EC bit-density/quantization-error compensation, cubic oversampling,
+/// multi-core stereo processing, and native DSD / DoP Int32 output.
+/// </summary>
+public sealed class SdmModulator
+{
+    private const int ParallelThresholdBytes = 256;
+
+    // Precomputed CRFB feedback (a) and resonator zero (g) coefficients
+    private static readonly double[] Dsd5A = [0.000447303133, 0.006383481889, 0.044052989097, 0.214575515828, 0.524919994156];
+    private static readonly double[] Dsd5G = [0.000570041269, 0.001719433443];
+
+    private static readonly double[] Asdm5A = [0.000957816144, 0.01167831536, 0.067919298475, 0.286890171386, 0.584291457896];
+    private static readonly double[] Asdm5G = [0.000696358873, 0.001825204348];
+
+    private static readonly double[] Dsd7A = [2.377857e-06, 6.3478976e-05, 0.00086246768, 0.007811373021, 0.045624483578, 0.215238592846, 0.525116990293];
+    private static readonly double[] Dsd7G = [0.000266868168, 0.001026745779, 0.001825204348];
+
+    private static readonly double[] Asdm7A = [5.237569e-06, 0.000124690772, 0.001498345743, 0.012178187736, 0.062579757042, 0.26615168578, 0.56788770589];
+    private static readonly double[] Asdm7G = [0.000309502811, 0.001108846274, 0.001879273083];
+
+    private readonly ChannelState _chL = new();
+    private readonly ChannelState _chR = new();
+
+    private double[] _pcmBufL = [];
+    private double[] _pcmBufR = [];
+    private byte[] _dsdBufL = [];
+    private byte[] _dsdBufR = [];
+    private byte[] _dopDsdL = [];
+    private byte[] _dopDsdR = [];
+
+    private int _pcmRate = 44100;
+    private SdmModulatorType _type = SdmModulatorType.Asdm7;
+    private byte _dopMarker = 0x05;
+
+    public int ActualDsdRate { get; private set; } = (int)SdmRate.Dsd64;
+    public int DopSampleRate => ActualDsdRate / 16;
+    public double GainDb { get; set; }
+
+    public SdmModulator()
+    {
+        Configure(44100, SdmRate.Dsd64, SdmModulatorType.Asdm7);
+    }
+
+    public void Configure(int pcmRate, SdmRate targetRate, SdmModulatorType type)
+    {
+        if (pcmRate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(pcmRate));
+
+        _pcmRate = pcmRate;
+        _type = type;
+
+        int multiplier = (int)targetRate / (int)SdmRate.Dsd64;
+        bool is48kFamily = pcmRate % 8000 == 0 && pcmRate % 44100 != 0;
+        ActualDsdRate = is48kFamily
+            ? 48000 * 64 * multiplier
+            : (int)targetRate;
+
+        double phaseStep = (double)pcmRate / ActualDsdRate;
+        _chL.Configure(type, phaseStep);
+        _chR.Configure(type, phaseStep);
+        _dopMarker = 0x05;
+    }
+
+    public int ProcessToNativeDsd(ReadOnlySpan<double> pcmInterleaved, Span<byte> dsdLeft, Span<byte> dsdRight, ClippingDetector? clip = null)
+    {
+        if (_type == SdmModulatorType.Off)
+            return 0;
+
+        int pcmFrames = pcmInterleaved.Length / 2;
+        int maxBytes = Math.Min(dsdLeft.Length, dsdRight.Length);
+        if (pcmFrames <= 0 || maxBytes <= 0)
+            return 0;
+
+        double gain = GainDb == 0.0 ? 1.0 : Math.Pow(10.0, GainDb / 20.0);
+        double modGain = 0.5 * gain;
+
+        EnsureChannelBuffers(pcmFrames, maxBytes);
+
+        // Deinterleave, scale to [-0.5, +0.5], and report clipping overflows
+        long clippedCount = 0;
+        double localPeak = 0.0;
+        for (int i = 0; i < pcmFrames; i++)
+        {
+            double l = pcmInterleaved[2 * i] * gain;
+            double r = pcmInterleaved[2 * i + 1] * gain;
+
+            if (clip != null)
+            {
+                double absL = Math.Abs(l);
+                double absR = Math.Abs(r);
+                if (absL > 1.0) clippedCount++;
+                if (absR > 1.0) clippedCount++;
+                if (absL > localPeak) localPeak = absL;
+                if (absR > localPeak) localPeak = absR;
+            }
+
+            _pcmBufL[i] = Math.Clamp(pcmInterleaved[2 * i] * modGain, -0.5, 0.5);
+            _pcmBufR[i] = Math.Clamp(pcmInterleaved[2 * i + 1] * modGain, -0.5, 0.5);
+        }
+
+        if (clip != null)
+        {
+            if (gain == 1.0)
+            {
+                clip.Inspect(pcmInterleaved.Slice(0, pcmFrames * 2));
+            }
+            else
+            {
+                if (clippedCount > 0)
+                    clip.RecordClip(clippedCount);
+                if (localPeak > 0.0 && localPeak <= 1.0)
+                {
+                    Span<double> peakSample = [localPeak];
+                    clip.Inspect(peakSample);
+                }
+            }
+        }
+
+        int estimatedBytes = (int)Math.Min(maxBytes, (long)pcmFrames * ActualDsdRate / (8L * _pcmRate));
+        int writtenL = 0;
+        int writtenR = 0;
+
+        if (estimatedBytes >= ParallelThresholdBytes)
+        {
+            Parallel.Invoke(
+                () => writtenL = _chL.Process(_pcmBufL.AsSpan(0, pcmFrames), _dsdBufL.AsSpan(0, maxBytes)),
+                () => writtenR = _chR.Process(_pcmBufR.AsSpan(0, pcmFrames), _dsdBufR.AsSpan(0, maxBytes)));
+        }
+        else
+        {
+            writtenL = _chL.Process(_pcmBufL.AsSpan(0, pcmFrames), _dsdBufL.AsSpan(0, maxBytes));
+            writtenR = _chR.Process(_pcmBufR.AsSpan(0, pcmFrames), _dsdBufR.AsSpan(0, maxBytes));
+        }
+
+        int written = Math.Min(writtenL, writtenR);
+        _dsdBufL.AsSpan(0, written).CopyTo(dsdLeft);
+        _dsdBufR.AsSpan(0, written).CopyTo(dsdRight);
+        return written;
+    }
+
+    public int ProcessToDopInt32(ReadOnlySpan<double> pcmInterleaved, Span<int> dopInterleaved, ClippingDetector? clip = null)
+    {
+        if (_type == SdmModulatorType.Off)
+            return 0;
+
+        int maxDopFrames = dopInterleaved.Length / 2;
+        if (pcmInterleaved.Length < 2 || maxDopFrames <= 0)
+            return 0;
+
+        int maxDsdBytes = maxDopFrames * 2;
+        if (_dopDsdL.Length < maxDsdBytes)
+        {
+            _dopDsdL = new byte[maxDsdBytes];
+            _dopDsdR = new byte[maxDsdBytes];
+        }
+
+        int bytesPerCh = ProcessToNativeDsd(
+            pcmInterleaved,
+            _dopDsdL.AsSpan(0, maxDsdBytes),
+            _dopDsdR.AsSpan(0, maxDsdBytes),
+            clip);
+
+        int dopFrames = bytesPerCh / 2;
+        for (int i = 0; i < dopFrames; i++)
+        {
+            int m = _dopMarker << 24;
+            dopInterleaved[2 * i] = m | (_dopDsdL[2 * i] << 16) | (_dopDsdL[2 * i + 1] << 8);
+            dopInterleaved[2 * i + 1] = m | (_dopDsdR[2 * i] << 16) | (_dopDsdR[2 * i + 1] << 8);
+            _dopMarker = _dopMarker == 0x05 ? (byte)0xFA : (byte)0x05;
+        }
+
+        return dopFrames * 2;
+    }
+
+    public void Reset()
+    {
+        _chL.Reset();
+        _chR.Reset();
+        _dopMarker = 0x05;
+    }
+
+    private void EnsureChannelBuffers(int pcmFrames, int maxDsdBytes)
+    {
+        if (_pcmBufL.Length < pcmFrames)
+        {
+            _pcmBufL = new double[pcmFrames];
+            _pcmBufR = new double[pcmFrames];
+        }
+        if (_dsdBufL.Length < maxDsdBytes)
+        {
+            _dsdBufL = new byte[maxDsdBytes];
+            _dsdBufR = new byte[maxDsdBytes];
+        }
+    }
+
+    private sealed class ChannelState
+    {
+        private const int EcWindowSize = 16;
+        private const double IntegratorGuardLimit = 12.0;
+
+        private readonly double[] _x = new double[7];
+        private readonly double[] _ecWindow = new double[EcWindowSize];
+
+        private double[] _a = Asdm7A;
+        private double[] _g = Asdm7G;
+        private int _order = 7;
+        private int _resonators = 3;
+        private bool _ecEnabled;
+        private double _phaseStep;
+
+        private double _s0, _s1, _s2, _s3;
+        private double _phase;
+        private double _y;
+        private double _ecSum;
+        private double _ecErrPrev;
+        private int _ecIdx;
+        private int _bitAcc;
+        private int _bitCount;
+
+        public void Configure(SdmModulatorType type, double phaseStep)
+        {
+            _phaseStep = phaseStep;
+            _ecEnabled = type == SdmModulatorType.Asdm7Ec;
+
+            switch (type)
+            {
+                case SdmModulatorType.Dsd5:
+                    _order = 5; _resonators = 2; _a = Dsd5A; _g = Dsd5G;
+                    break;
+                case SdmModulatorType.Asdm5:
+                    _order = 5; _resonators = 2; _a = Asdm5A; _g = Asdm5G;
+                    break;
+                case SdmModulatorType.Dsd7:
+                    _order = 7; _resonators = 3; _a = Dsd7A; _g = Dsd7G;
+                    break;
+                case SdmModulatorType.Asdm7:
+                case SdmModulatorType.Asdm7Ec:
+                default:
+                    _order = 7; _resonators = 3; _a = Asdm7A; _g = Asdm7G;
+                    break;
+            }
+
+            Reset();
+        }
+
+        public int Process(ReadOnlySpan<double> pcmIn, Span<byte> dsdOut)
+        {
+            int bytesWritten = 0;
+            int maxBytes = dsdOut.Length;
+            double phaseStep = _phaseStep;
+            int order = _order;
+            int resonators = _resonators;
+            double[] a = _a;
+            double[] g = _g;
+            bool ec = _ecEnabled;
+
+            for (int n = 0; n < pcmIn.Length && bytesWritten < maxBytes; n++)
+            {
+                _s0 = _s1;
+                _s1 = _s2;
+                _s2 = _s3;
+                _s3 = pcmIn[n];
+
+                // Catmull-Rom 4-point cubic interpolation coefficients
+                double c3 = -0.5 * _s0 + 1.5 * _s1 - 1.5 * _s2 + 0.5 * _s3;
+                double c2 = _s0 - 2.5 * _s1 + 2.0 * _s2 - 0.5 * _s3;
+                double c1 = -0.5 * _s0 + 0.5 * _s2;
+                double c0 = _s1;
+
+                while (_phase < 1.0 && bytesWritten < maxBytes)
+                {
+                    double t = _phase;
+                    double u = ((c3 * t + c2) * t + c1) * t + c0;
+                    _phase += phaseStep;
+
+                    // CRFB loop: delaying stage 0 + LDI resonator pairs
+                    double y = _y;
+                    double x0Old = _x[0];
+                    _x[0] = x0Old + a[0] * (u - y);
+                    double prev = x0Old;
+
+                    for (int m = 0; m < resonators; m++)
+                    {
+                        int ii = 2 * m + 1;
+                        int jj = 2 * m + 2;
+                        double xjOld = _x[jj];
+                        _x[ii] = _x[ii] + prev - g[m] * xjOld - a[ii] * y;
+                        _x[jj] = xjOld + _x[ii] - a[jj] * y;
+                        prev = xjOld;
+                    }
+
+                    // Stability guard against integrator latch-up on extreme signals
+                    double v = _x[order - 1];
+                    if (Math.Abs(v) > IntegratorGuardLimit || !double.IsFinite(v))
+                    {
+                        for (int k = 0; k < order; k++)
+                            _x[k] = double.IsFinite(_x[k]) ? Math.Clamp(_x[k] * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                        v = _x[order - 1];
+                    }
+
+                    double yNew;
+                    if (ec)
+                    {
+                        double density = _ecSum * (1.0 / EcWindowSize);
+                        double vCorr = v + 0.015 * _ecErrPrev - 0.008 * density * (1.0 - density * density);
+                        yNew = vCorr >= 0.0 ? 1.0 : -1.0;
+                        _ecErrPrev = yNew - v;
+                        _ecSum -= _ecWindow[_ecIdx];
+                        _ecWindow[_ecIdx] = yNew;
+                        _ecSum += yNew;
+                        _ecIdx = (_ecIdx + 1) & (EcWindowSize - 1);
+                    }
+                    else
+                    {
+                        yNew = v >= 0.0 ? 1.0 : -1.0;
+                    }
+
+                    _y = yNew;
+                    _bitAcc = (_bitAcc << 1) | (yNew > 0.0 ? 1 : 0);
+                    if (++_bitCount == 8)
+                    {
+                        dsdOut[bytesWritten++] = (byte)_bitAcc;
+                        _bitAcc = 0;
+                        _bitCount = 0;
+                    }
+                }
+
+                if (_phase >= 1.0)
+                    _phase -= 1.0;
+            }
+
+            return bytesWritten;
+        }
+
+        public void Reset()
+        {
+            Array.Clear(_x);
+            Array.Clear(_ecWindow);
+            _s0 = _s1 = _s2 = _s3 = 0.0;
+            _phase = 0.0;
+            _y = 0.0;
+            _ecSum = 0.0;
+            _ecErrPrev = 0.0;
+            _ecIdx = 0;
+            _bitAcc = 0;
+            _bitCount = 0;
+        }
+    }
+}

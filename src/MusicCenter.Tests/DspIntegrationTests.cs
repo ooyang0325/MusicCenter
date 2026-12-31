@@ -409,8 +409,9 @@ public class DspIntegrationTests : IDisposable
             buf[2 * i + 1] = s;
         }
 
-        // Warmup
-        engine.ProcessDouble(buf, volumeLinear: 0.7, applyDitherInPlace: true, targetBits: 24);
+        // Warmup past .NET Tier-1 JIT threshold (30 calls) so PGO/tiered compilation does not allocate during measurement
+        for (int w = 0; w < 40; w++)
+            engine.ProcessDouble(buf, volumeLinear: 0.7, applyDitherInPlace: true, targetBits: 24);
 
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
         long t0 = Stopwatch.GetTimestamp();

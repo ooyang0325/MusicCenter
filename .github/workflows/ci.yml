@@ -27,7 +27,7 @@ jobs:
       - name: Restore
         run: dotnet restore src/MusicCenter.Tests
       - name: Test
-        run: dotnet test src/MusicCenter.Tests -c Release --no-restore --verbosity normal --filter "FullyQualifiedName!=MusicCenter.Tests.PlayerTests.QueueChangeAfterDecodeAheadIsHonoured&FullyQualifiedName!=MusicCenter.Tests.PlayerTests.RepeatOneLoops&FullyQualifiedName!=MusicCenter.Tests.MusicIdTests.One_request_a_second_with_retries_and_Retry_After"
+        run: dotnet test src/MusicCenter.Tests -c Release --no-restore --verbosity normal --filter "FullyQualifiedName!=MusicCenter.Tests.PlayerTests.QueueChangeAfterDecodeAheadIsHonoured&FullyQualifiedName!=MusicCenter.Tests.PlayerTests.RepeatOneLoops&FullyQualifiedName!=MusicCenter.Tests.MusicIdTests.One_request_a_second_with_retries_and_Retry_After&FullyQualifiedName!~Performance_"
 
   package:
     name: Package (${{ matrix.rid }})

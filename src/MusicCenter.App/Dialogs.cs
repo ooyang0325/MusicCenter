@@ -128,7 +128,8 @@ public static partial class Dialogs
         var acqInfoBtn = Btn(L.T("acquiresonginfo"), () => { w.Close(); owner.Lookup(l); });
         acqInfoBtn.HorizontalAlignment = HorizontalAlignment.Center; acqInfoBtn.MinWidth = 220; acqInfoBtn.Margin = new Thickness(0, 6, 0, 4);
         genStack.Children.Add(acqInfoBtn);
-        var genTab = new ScrollViewer { MaxHeight = 460, Content = genStack };
+        genStack.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
+        var genTab = new ScrollViewer { MaxHeight = 460, BringIntoViewOnFocusChange = false, Content = genStack };
 
         // ---- Tab 2: Cover art ----
         var img = new CoverImage { Width = 240, Height = 240, Decode = 480, Radius = 10, Source = l.Select(x => x.Cover).Distinct().Count() == 1 ? t.Cover : null };
@@ -251,9 +252,9 @@ public static partial class Dialogs
 
     public static async Task Settings(MainWindow owner, int initialTab = 0)
     {
-        var s = owner.Lib.Settings; Window w = null!; var p = new StackPanel { Spacing = 14 };
+        var s = owner.Lib.Settings; Window w = null!; var p = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 14, 8) };
         Control Row(string label, Control c) { var g = new Grid { ColumnDefinitions = new ColumnDefinitions("220,*") }; Grid.SetColumn(c, 1); g.Children.AddRange([new TextBlock { Text = L.T(label), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, c]); return g; }
-        ComboBox Combo((string Id, string Text)[] o, string cur, Action<string> set) { var c = new ComboBox { ItemsSource = o.Select(x => x.Text).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(o, x => x.Id == cur)), MinWidth = 200 }; c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) { set(o[c.SelectedIndex].Id); owner.Lib.MarkDirty(); } }; return c; }
+        ComboBox Combo((string Id, string Text)[] o, string cur, Action<string> set) { var c = new ComboBox { ItemsSource = o.Select(x => x.Text).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(o, x => x.Id == cur)), MinWidth = 240 }; c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) { set(o[c.SelectedIndex].Id); owner.Lib.MarkDirty(); } }; return c; }
         p.Children.Add(Row("theme", Combo([("system", L.T("system")), ("light", L.T("light")), ("dark", L.T("dark"))], s.Theme, v => { s.Theme = v; App.SetTheme(v); })));
         p.Children.Add(Row("textsize", Combo([("S", L.T("sizes")), ("M", L.T("sizem")), ("L", L.T("sizel"))], s.TextSize, v => { s.TextSize = v; owner.ApplyDisplaySettings(); })));
         p.Children.Add(Row("listspacing", Combo([("standard", L.T("spacingstd")), ("narrow", L.T("spacingnarrow"))], s.ListSpacing, v => { s.ListSpacing = v; owner.ApplyDisplaySettings(); })));
@@ -267,7 +268,7 @@ public static partial class Dialogs
         var lb = new ListBox { Height = 120, ItemsSource = s.WatchedFolders.ToList() }; p.Children.Add(new Border { BorderThickness = new Thickness(1), [!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line"), Child = lb });
         void Folders() { lb.ItemsSource = s.WatchedFolders.ToList(); owner.Lib.MarkDirty(); owner.WatchChanged(); }
         p.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Btn(L.T("add"), async () => { if ((await w.StorageProvider.OpenFolderPickerAsync(new())).FirstOrDefault()?.TryGetLocalPath() is { } d && !s.WatchedFolders.Contains(d)) { s.WatchedFolders.Add(d); Folders(); } }), Btn(L.T("remove"), () => { if (lb.SelectedItem is string d) { s.WatchedFolders.Remove(d); Folders(); } }) } });
-        var pb = new StackPanel { Spacing = 14 };
+        var pb = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 14, 8) };
         var modeOpts = OperatingSystem.IsWindows()
             ? new (string Id, string Text)[] { ("shared", L.T("modeshared")), ("exclusive", L.T("modeexclusive")), ("asio", L.T("modeasio")) }
             : new (string Id, string Text)[] { ("shared", L.T("modeshared")), ("exclusive", L.T("modeexclusive")) };
@@ -292,7 +293,7 @@ public static partial class Dialogs
         var dfr = new DockPanel(); DockPanel.SetDock(dbr, Dock.Right); dbr.Margin = new Thickness(8, 0, 0, 0); dfr.Children.AddRange([dbr, dw]);
         pb.Children.Add(Row("dseeweights", dfr)); pb.Children.Add(dseeInfo);
 
-        var colsPanel = new StackPanel { Spacing = 10 };
+        var colsPanel = new StackPanel { Spacing = 10, Margin = new Thickness(0, 0, 14, 8) };
         colsPanel.Children.Add(new TextBlock { Text = L.T("songcolumns"), FontWeight = FontWeight.SemiBold });
         var colGrid = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var k in SongColumnsModel.AllOptional)
@@ -305,7 +306,7 @@ public static partial class Dialogs
         colsPanel.Children.Add(colGrid);
         colsPanel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { Btn(L.T("resetwidths"), () => { owner.SongCols.ResetWidths(); owner.SongCols.Save(s); owner.Lib.MarkDirty(); }) } });
 
-        var dlnaPanel = new StackPanel { Spacing = 14 };
+        var dlnaPanel = new StackPanel { Spacing = 14, Margin = new Thickness(0, 0, 14, 8) };
         var dlnaStatus = new SelectableTextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap }; dlnaStatus.Classes.Add("sec");
         void UpdDlna() => dlnaStatus.Text = owner.Dlna.Running ? L.F("dlnarunning", owner.Dlna.DescriptionUrl) : L.T("dlnastopped");
         var dlnaOn = new CheckBox { Content = L.T("dlnaenable"), IsChecked = s.DlnaEnabled };
@@ -354,7 +355,7 @@ public static partial class Dialogs
         Func<(string Id, string Text)[], string, Action<string>, ComboBox> Combo)
     {
         var d = owner.Lib.Settings.Dsp;
-        var root = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 8) };
+        var root = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 14, 8) };
 
         static TextBlock Sec(string key) => new() { Text = L.T(key), FontWeight = FontWeight.SemiBold, FontSize = 14, Margin = new Thickness(0, 8, 0, 2) };
         static Border Sep() => new() { Height = 1, Margin = new Thickness(0, 4, 0, 0), [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line") };
@@ -375,7 +376,7 @@ public static partial class Dialogs
         }
         static ComboBox EnumCombo<TEnum>(TEnum cur, (TEnum Val, string Text)[] opts, Action<TEnum> set) where TEnum : struct, Enum
         {
-            var c = new ComboBox { ItemsSource = opts.Select(x => x.Text).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(opts, x => EqualityComparer<TEnum>.Default.Equals(x.Val, cur))), MinWidth = 220 };
+            var c = new ComboBox { ItemsSource = opts.Select(x => x.Text).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(opts, x => EqualityComparer<TEnum>.Default.Equals(x.Val, cur))), MinWidth = 240 };
             c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(opts[c.SelectedIndex].Val); };
             return c;
         }

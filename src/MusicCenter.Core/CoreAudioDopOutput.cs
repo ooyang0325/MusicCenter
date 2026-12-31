@@ -142,6 +142,7 @@ internal sealed class CoreAudioDopOutput : IDisposable
     IntPtr _ioProcId;
     Pipeline? _source;
     byte _silenceMarker = 0x05;
+    bool _shiftRight8;
     int[] _scratch = [];
     volatile bool _running;
 
@@ -212,9 +213,11 @@ internal sealed class CoreAudioDopOutput : IDisposable
             if (!SetProperty(streamId, PropPhysicalFormat, ScopeGlobal, ref targetFmt))
                 throw new InvalidOperationException($"Failed to set CoreAudio Integer Mode physical format ({targetFmt.BitsPerChannel}-bit @ {rate} Hz).");
             WaitForPhysicalFormat(streamId, targetFmt, 1500);
+            _shiftRight8 = targetFmt.BitsPerChannel == 24 && (targetFmt.FormatFlags & FlagIsAlignedHigh) == 0;
 
-            // 6. Stop background float decoding so CoreAudio IOProc exclusively owns the DsdStream.
-            source.EnableDirectDop();
+            // 6. Stop background float decoding only for native DoP files (PCM->DSD SDM needs the PCM decode thread).
+            if (source.Current?.IsDop == true)
+                source.EnableDirectDop();
 
             // 7. Register IOProc callback (keep delegate rooted on instance).
             _ioProc = RenderCallback;
@@ -276,6 +279,11 @@ internal sealed class CoreAudioDopOutput : IDisposable
                 // Keep silence marker phase aligned with the last emitted DoP marker.
                 byte last = (byte)((span[(frames - 1) * 2] >> 24) & 0xFF);
                 if (last is 0x05 or 0xFA) _silenceMarker = last == 0x05 ? (byte)0xFA : (byte)0x05;
+            }
+
+            if (_shiftRight8)
+            {
+                for (int i = 0; i < frames * 2; i++) span[i] >>= 8;
             }
 
             Marshal.Copy(_scratch, 0, dataPtr, frames * 2);

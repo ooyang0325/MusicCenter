@@ -46,7 +46,7 @@ public sealed class Pipeline : IDisposable
     /// <summary>Raised on a pool thread when the last sample has been consumed.</summary>
     public event Action<AudioSource?>? Ended;
 
-    public Pipeline() { _thread = new Thread(Run) { IsBackground = true, Name = "decode", Priority = ThreadPriority.AboveNormal }; _thread.Start(); }
+    public Pipeline() { _thread = new Thread(Run) { IsBackground = true, Name = "decode", Priority = ThreadPriority.Highest }; _thread.Start(); }
 
     public double Volume { get => _target; set => _target = (float)Math.Clamp(value, 0, 1); }
     public double Position { get { lock (_gate) return _seek ?? (_heard == null ? 0 : (double)_heardFrame / _heard.Rate); } }
@@ -68,7 +68,7 @@ public sealed class Pipeline : IDisposable
             else
             {
                 _dec = src;
-                _limit = Math.Max(4, src.Rate * 2 / BlockFloats); // about one second
+                _limit = Math.Max(8, src.Rate * 4 / BlockFloats); // about two seconds
                 _seek = at > 0 ? at : null;
                 Eq.Configure(src.Rate);
                 Normalizer.Configure(src.Rate);
@@ -147,7 +147,7 @@ public sealed class Pipeline : IDisposable
         }
     }
 
-    /// <summary>Stops background float decoding for DoP when a native integer output pulls via <see cref="ReadDopInt32"/>.</summary>
+    /// <summary>Stops background float decoding for native DoP files when an integer output pulls directly from <see cref="AudioSource.ReadDopInt32"/>.</summary>
     internal void EnableDirectDop()
     {
         AudioSource? src;
@@ -155,16 +155,14 @@ public sealed class Pipeline : IDisposable
         lock (_gate)
         {
             src = _heard;
-            pos = src != null && src.Rate > 0 ? (double)_heardFrame / src.Rate : 0;
+            if (src?.IsDop != true) return;
+            pos = src.Rate > 0 ? (double)_heardFrame / src.Rate : 0;
             Flush();
             _dec = null;
             _needNext = false;
             _seek = null;
         }
-        if (src?.IsDop == true)
-        {
-            lock (_dsdLock) { try { src.Seek(pos); } catch { } }
-        }
+        lock (_dsdLock) { try { src.Seek(pos); } catch { } }
     }
 
     public int ReadDopInt32(Span<int> outInterleaved)

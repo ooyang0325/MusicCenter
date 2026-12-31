@@ -16,6 +16,8 @@ internal sealed class WasapiDopOutput : IDisposable
     [DllImport("kernel32")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);
     [DllImport("kernel32")] static extern bool SetEvent(IntPtr handle);
     [DllImport("kernel32")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("avrt", CharSet = CharSet.Unicode)] static extern IntPtr AvSetMmThreadCharacteristicsW(string taskName, ref uint taskIndex);
+    [DllImport("avrt")] static extern bool AvRevertMmThreadCharacteristics(IntPtr avrtHandle);
 
     static Guid CLSID_MMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     static Guid IID_IMMDeviceEnumerator = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
@@ -474,9 +476,25 @@ internal sealed class WasapiDopOutput : IDisposable
 
     unsafe void Run()
     {
+        uint mmcssIdx = 0;
+        IntPtr mmcss = IntPtr.Zero;
+        try { mmcss = AvSetMmThreadCharacteristicsW("Pro Audio", ref mmcssIdx); } catch { }
+        try
+        {
+            RunLoop();
+        }
+        finally
+        {
+            if (mmcss != IntPtr.Zero) try { AvRevertMmThreadCharacteristics(mmcss); } catch { }
+        }
+    }
+
+    unsafe void RunLoop()
+    {
         var dop = _isDop ? new int[_bufFrames * 2] : [];
         var pcmDouble = _isDop ? [] : new double[_bufFrames * 2];
         var pcmInt24 = _isDop ? [] : new int[_bufFrames * 2];
+        byte dopSilenceMarker = 0x05;
         while (!_stop && _running && _source is { } src)
         {
             if (WaitForSingleObject(_event, 200) != 0) continue;
@@ -487,7 +505,18 @@ internal sealed class WasapiDopOutput : IDisposable
             if (_isDop)
             {
                 int got = src.ReadDopInt32(dop.AsSpan(0, need));
-                for (var i = got; i < need; i++) dop[i] = 0x05696900; // DoP silence
+                if (got >= 2)
+                {
+                    byte last = (byte)((uint)dop[got - 1] >> 24);
+                    if (last is 0x05 or 0xFA) dopSilenceMarker = last == 0x05 ? (byte)0xFA : (byte)0x05;
+                }
+                for (var i = got & ~1; i + 1 < need; i += 2)
+                {
+                    int sil = (dopSilenceMarker << 24) | 0x00696900;
+                    dop[i] = sil;
+                    dop[i + 1] = sil;
+                    dopSilenceMarker = dopSilenceMarker == 0x05 ? (byte)0xFA : (byte)0x05;
+                }
                 if (_bitsPerSample == 32)
                 {
                     var p = (int*)data;

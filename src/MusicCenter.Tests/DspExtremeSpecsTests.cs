@@ -194,9 +194,7 @@ public class DspExtremeSpecsTests
         var sdm = new SdmModulator();
         sdm.Configure(pcmRate, targetRate, modType);
 
-        if (pcmRate == 768000 && targetRate == SdmRate.Dsd512)
-            Assert.Equal(24_576_000, sdm.ActualDsdRate);
-        else if (pcmRate == 705600 && targetRate == SdmRate.Dsd512)
+        if (targetRate == SdmRate.Dsd512)
             Assert.Equal(22_579_200, sdm.ActualDsdRate);
 
         // +6 dBFS overdriven sine (~2.0 peak)

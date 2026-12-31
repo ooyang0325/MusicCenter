@@ -594,7 +594,7 @@ public class DspIntegrationTests : IDisposable
 
     [Theory]
     [InlineData(44100, 22579200, 1411200, SdmModulatorType.Asdm7)]
-    [InlineData(48000, 24576000, 1536000, SdmModulatorType.Asdm7Ec)]
+    [InlineData(48000, 22579200, 1411200, SdmModulatorType.Asdm7Ec)]
     public void Pipeline_PcmToDsd512_EndToEnd_NativeDopDecimatorAndSignalPath(
         int pcmRate, int expectedDsdRate, int expectedDopRate, SdmModulatorType modType)
     {
@@ -608,6 +608,7 @@ public class DspIntegrationTests : IDisposable
         });
 
         pipe.Start(AudioSource.Open(wav));
+        pipe.EnableDirectDop(); // Must be a no-op for PCM->DSD SDM (CoreAudioDopOutput safety)
         Assert.Equal(expectedDsdRate, pipe.Dsp.Sdm.ActualDsdRate);
         Assert.Equal(expectedDopRate, pipe.Dsp.Sdm.DopSampleRate);
 

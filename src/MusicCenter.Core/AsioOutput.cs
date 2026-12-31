@@ -63,6 +63,7 @@ internal sealed class AsioOutput : IDisposable
     float[] _mix = [];
     int[] _dopInt = [];
     byte[] _dsdCh0 = [], _dsdCh1 = [];
+    byte _dopSilenceMarker = 0x05;
     Pipeline? _source;
     bool _running;
 
@@ -230,7 +231,18 @@ internal sealed class AsioOutput : IDisposable
         {
             if (_dopInt.Length < _bufFrames * 2) return;
             int got = src.ReadDopInt32(_dopInt.AsSpan(0, _bufFrames * 2));
-            for (var i = got; i < _bufFrames * 2; i++) _dopInt[i] = 0;
+            if (got >= 2)
+            {
+                byte last = (byte)((uint)_dopInt[got - 1] >> 24);
+                if (last is 0x05 or 0xFA) _dopSilenceMarker = last == 0x05 ? (byte)0xFA : (byte)0x05;
+            }
+            for (var i = got & ~1; i + 1 < _bufFrames * 2; i += 2)
+            {
+                int sil = (_dopSilenceMarker << 24) | 0x00696900;
+                _dopInt[i] = sil;
+                _dopInt[i + 1] = sil;
+                _dopSilenceMarker = _dopSilenceMarker == 0x05 ? (byte)0xFA : (byte)0x05;
+            }
             for (var ch = 0; ch < 2; ch++)
             {
                 var dst = _chBufs[ch, index];

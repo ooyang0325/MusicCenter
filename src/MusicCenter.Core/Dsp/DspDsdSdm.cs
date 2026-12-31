@@ -249,8 +249,6 @@ public enum SdmRate
 /// </summary>
 public sealed class SdmModulator
 {
-    private const int ParallelThresholdBytes = 256;
-
     // Precomputed CRFB feedback (a) and resonator zero (g) coefficients
     private static readonly double[] Dsd5A = [0.000447303133, 0.006383481889, 0.044052989097, 0.214575515828, 0.524919994156];
     private static readonly double[] Dsd5G = [0.000570041269, 0.001719433443];
@@ -277,6 +275,9 @@ public sealed class SdmModulator
     private int _pcmRate = 44100;
     private SdmModulatorType _type = SdmModulatorType.Asdm7;
     private byte _dopMarker = 0x05;
+    private bool _dopCarryValid;
+    private byte _dopCarryL;
+    private byte _dopCarryR;
 
     public int ActualDsdRate { get; private set; } = (int)SdmRate.Dsd64;
     public int DopSampleRate => ActualDsdRate / 16;
@@ -295,16 +296,15 @@ public sealed class SdmModulator
         _pcmRate = pcmRate;
         _type = type;
 
-        int multiplier = (int)targetRate / (int)SdmRate.Dsd64;
-        bool is48kFamily = pcmRate % 8000 == 0 && pcmRate % 44100 != 0;
-        ActualDsdRate = is48kFamily
-            ? 48000 * 64 * multiplier
-            : (int)targetRate;
+        // Always emit standard 44.1 kHz-family DSD (DoP 176.4/352.8/705.6/1411.2 kHz):
+        // DoP v1.1 and USB DACs (e.g. Sony Audio) reject 48 kHz-family DoP rates (192 kHz) as "DSD 0 MHz".
+        ActualDsdRate = (int)targetRate;
 
         double phaseStep = (double)pcmRate / ActualDsdRate;
         _chL.Configure(type, phaseStep);
         _chR.Configure(type, phaseStep);
         _dopMarker = 0x05;
+        _dopCarryValid = false;
     }
 
     public int ProcessToNativeDsd(ReadOnlySpan<double> pcmInterleaved, Span<byte> dsdLeft, Span<byte> dsdRight, ClippingDetector? clip = null)
@@ -362,21 +362,10 @@ public sealed class SdmModulator
             }
         }
 
-        int estimatedBytes = (int)Math.Min(maxBytes, (long)pcmFrames * ActualDsdRate / (8L * _pcmRate));
-        int writtenL = 0;
-        int writtenR = 0;
-
-        if (estimatedBytes >= ParallelThresholdBytes)
-        {
-            Parallel.Invoke(
-                () => writtenL = _chL.Process(_pcmBufL.AsSpan(0, pcmFrames), _dsdBufL.AsSpan(0, maxBytes)),
-                () => writtenR = _chR.Process(_pcmBufR.AsSpan(0, pcmFrames), _dsdBufR.AsSpan(0, maxBytes)));
-        }
-        else
-        {
-            writtenL = _chL.Process(_pcmBufL.AsSpan(0, pcmFrames), _dsdBufL.AsSpan(0, maxBytes));
-            writtenR = _chR.Process(_pcmBufR.AsSpan(0, pcmFrames), _dsdBufR.AsSpan(0, maxBytes));
-        }
+        // Run L/R synchronously on the real-time audio thread: avoids ThreadPool dispatch jitter
+        // (especially on window-focus changes) and per-callback closure/Task GC allocations.
+        int writtenL = _chL.Process(_pcmBufL.AsSpan(0, pcmFrames), _dsdBufL.AsSpan(0, maxBytes));
+        int writtenR = _chR.Process(_pcmBufR.AsSpan(0, pcmFrames), _dsdBufR.AsSpan(0, maxBytes));
 
         int written = Math.Min(writtenL, writtenR);
         _dsdBufL.AsSpan(0, written).CopyTo(dsdLeft);
@@ -406,16 +395,37 @@ public sealed class SdmModulator
             _dopDsdR.AsSpan(0, maxDsdBytes),
             clip);
 
-        int dopFrames = bytesPerCh / 2;
-        for (int i = 0; i < dopFrames; i++)
+        int outFrame = 0;
+        int idx = 0;
+        if (_dopCarryValid && bytesPerCh > 0 && outFrame < maxDopFrames)
         {
             int m = _dopMarker << 24;
-            dopInterleaved[2 * i] = m | (_dopDsdL[2 * i] << 16) | (_dopDsdL[2 * i + 1] << 8);
-            dopInterleaved[2 * i + 1] = m | (_dopDsdR[2 * i] << 16) | (_dopDsdR[2 * i + 1] << 8);
+            dopInterleaved[0] = m | (_dopCarryL << 16) | (_dopDsdL[0] << 8);
+            dopInterleaved[1] = m | (_dopCarryR << 16) | (_dopDsdR[0] << 8);
             _dopMarker = _dopMarker == 0x05 ? (byte)0xFA : (byte)0x05;
+            _dopCarryValid = false;
+            outFrame = 1;
+            idx = 1;
         }
 
-        return dopFrames * 2;
+        while (idx + 1 < bytesPerCh && outFrame < maxDopFrames)
+        {
+            int m = _dopMarker << 24;
+            dopInterleaved[2 * outFrame] = m | (_dopDsdL[idx] << 16) | (_dopDsdL[idx + 1] << 8);
+            dopInterleaved[2 * outFrame + 1] = m | (_dopDsdR[idx] << 16) | (_dopDsdR[idx + 1] << 8);
+            _dopMarker = _dopMarker == 0x05 ? (byte)0xFA : (byte)0x05;
+            idx += 2;
+            outFrame++;
+        }
+
+        if (idx < bytesPerCh)
+        {
+            _dopCarryL = _dopDsdL[idx];
+            _dopCarryR = _dopDsdR[idx];
+            _dopCarryValid = true;
+        }
+
+        return outFrame * 2;
     }
 
     public void Reset()
@@ -423,6 +433,7 @@ public sealed class SdmModulator
         _chL.Reset();
         _chR.Reset();
         _dopMarker = 0x05;
+        _dopCarryValid = false;
     }
 
     private void EnsureChannelBuffers(int pcmFrames, int maxDsdBytes)

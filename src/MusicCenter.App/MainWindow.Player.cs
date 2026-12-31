@@ -77,6 +77,20 @@ public partial class MainWindow
             if (!was && Player.Playing) Player.Toggle();
         }
     }
+    internal void ApplyDspSettings(bool reopenStream = false)
+    {
+        Player.ApplyDspSettings(Lib.Settings.Dsp);
+        Lib.MarkDirty();
+        UpdateSignalDot();
+        if (reopenStream && Player.Current != null && Player.Loaded && Player.Index >= 0)
+        {
+            var was = Player.Playing;
+            var pos = Player.Position;
+            Player.JumpTo(Player.Index);
+            if (pos > 0.5) Player.Seek(pos);
+            if (!was && Player.Playing) Player.Toggle();
+        }
+    }
     internal void ApplyAudioEffects()
     {
         var s = Lib.Settings;
@@ -87,6 +101,7 @@ public partial class MainWindow
         if (Player.OutputMode != wantMode) { Player.SetOutputMode(wantMode); s.OutputDevice = null; }
         var wantDsd = s.DsdMode switch { "native" => DsdMode.Native, "dop" => DsdMode.Dop, "pcm" => DsdMode.Pcm, _ => DsdMode.Auto };
         if (Player.DsdMode != wantDsd) Player.SetDsdMode(wantDsd);
+        Player.ApplyDspSettings(s.Dsp);
         UpdateSignalDot();
     }
     internal static Color SignalColor(SignalQuality q) => q switch
@@ -107,9 +122,10 @@ public partial class MainWindow
     {
         if (Player.Current == null) { BSignalPath.IsVisible = false; return; }
         var sp = SignalPath.Build(Player, Lib.Settings);
+        var clipping = Player.Pipe.Dsp.Clipping.ClippedRecently;
         BSignalPath.IsVisible = true;
-        SignalDot.Fill = new SolidColorBrush(SignalColor(sp.Quality));
-        ToolTip.SetTip(BSignalPath, $"{L.T("signalpath")}: {SignalLabel(sp.Quality)}");
+        SignalDot.Fill = new SolidColorBrush(clipping ? Color.Parse("#EF4444") : SignalColor(sp.Quality));
+        ToolTip.SetTip(BSignalPath, clipping ? $"{L.T("signalpath")}: CLIPPING" : $"{L.T("signalpath")}: {SignalLabel(sp.Quality)}");
     }
     internal void ShowSignalPath(Control anchor)
     {
@@ -147,6 +163,17 @@ public partial class MainWindow
                 new TextBlock { Text = SignalLabel(info.Quality), Foreground = qBrush, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
             }
         };
+        if (Player.Pipe.Dsp.Clipping.ClippedRecently)
+        {
+            badge.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.Parse("#EF4444")),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 2),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = "CLIPPING", Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeight.Bold }
+            });
+        }
         DockPanel.SetDock(badge, Dock.Right);
         header.Children.AddRange([badge, new TextBlock { Text = L.T("signalpath"), FontSize = 17, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }]);
 

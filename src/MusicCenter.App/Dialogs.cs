@@ -324,9 +324,345 @@ public static partial class Dialogs
         UpdDlna();
         dlnaPanel.Children.AddRange([dlnaOn, Row("dlnaname", dlnaName), Row("dlnaport", dlnaPort), dlnaStatus]);
 
+        var (dspTab, clipTimer) = DspEngineTab(owner, () => w, Row, Combo);
         static TabItem Tab(string k, Control c) => new() { Header = L.T(k), FontSize = 16, Content = new Border { Padding = new Thickness(0, 14, 0, 0), MinHeight = 430, Child = c } };
-        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("sharelib", dlnaPanel), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
-        w = Win(L.T("settings"), 680, new StackPanel { Children = { tabs, Bar(Btn(L.T("close"), () => w.Close(), true)) } }); await w.ShowDialog(owner); _ = owner.Auto();
+        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("dspengine", dspTab), Tab("sharelib", dlnaPanel), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
+        w = Win(L.T("settings"), 680, new StackPanel { Children = { tabs, Bar(Btn(L.T("close"), () => w.Close(), true)) } });
+        w.Closed += (_, _) => clipTimer.Stop();
+        await w.ShowDialog(owner); _ = owner.Auto();
+    }
+
+    static (Control Tab, Avalonia.Threading.DispatcherTimer Timer) DspEngineTab(
+        MainWindow owner, Func<Window> getWin,
+        Func<string, Control, Control> Row,
+        Func<(string Id, string Text)[], string, Action<string>, ComboBox> Combo)
+    {
+        var d = owner.Lib.Settings.Dsp;
+        var root = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 8) };
+
+        static TextBlock Sec(string key) => new() { Text = L.T(key), FontWeight = FontWeight.SemiBold, FontSize = 14, Margin = new Thickness(0, 8, 0, 2) };
+        static Border Sep() => new() { Height = 1, Margin = new Thickness(0, 4, 0, 0), [!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line") };
+        static (StackPanel Panel, Slider Slider) MakeSlider(double min, double max, double step, double val, Func<double, string> fmt, Action<double> onChanged)
+        {
+            var sl = new Slider { Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, Value = Math.Clamp(val, min, max), Width = 200, VerticalAlignment = VerticalAlignment.Center };
+            var lbl = new TextBlock { Text = fmt(sl.Value), Width = 72, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+            sl.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty)
+                {
+                    lbl.Text = fmt(sl.Value);
+                    onChanged(sl.Value);
+                }
+            };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { sl, lbl } };
+            return (sp, sl);
+        }
+        static ComboBox EnumCombo<TEnum>(TEnum cur, (TEnum Val, string Text)[] opts, Action<TEnum> set) where TEnum : struct, Enum
+        {
+            var c = new ComboBox { ItemsSource = opts.Select(x => x.Text).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(opts, x => EqualityComparer<TEnum>.Default.Equals(x.Val, cur))), MinWidth = 220 };
+            c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(opts[c.SelectedIndex].Val); };
+            return c;
+        }
+
+        // Live Status & Clipping Indicator
+        var clipText = new TextBlock { FontWeight = FontWeight.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        void UpdateClip()
+        {
+            var cd = owner.Player.Pipe.Dsp.Clipping;
+            if (cd.ClippedRecently)
+            {
+                var pk = cd.PeakDbfs;
+                var pkStr = double.IsNegativeInfinity(pk) ? "-∞" : $"{pk:0.0}";
+                clipText.Text = $"CLIPPING ({cd.TotalClippedSamples} samples, Peak {pkStr} dBFS)";
+                clipText.Foreground = new SolidColorBrush(Color.Parse("#EF4444"));
+            }
+            else
+            {
+                clipText.Text = L.T("dsp_clipping_ok");
+                clipText.Foreground = new SolidColorBrush(Color.Parse("#10B981"));
+            }
+        }
+        UpdateClip();
+        var resetClipBtn = Btn(L.T("dsp_reset"), () => { owner.Player.Pipe.Dsp.Clipping.Reset(); UpdateClip(); owner.ApplyDspSettings(); });
+        resetClipBtn.MinWidth = 70;
+        var clipDock = new DockPanel();
+        DockPanel.SetDock(resetClipBtn, Dock.Right);
+        clipDock.Children.AddRange([resetClipBtn, clipText]);
+        root.Children.Add(new Border
+        {
+            Padding = new Thickness(10, 8),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            [!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Line"),
+            Child = clipDock
+        });
+        var clipTimer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        clipTimer.Tick += (_, _) => UpdateClip();
+        clipTimer.Start();
+
+        // 1. Headroom & Smooth Limiter
+        root.Children.Add(Sec("dsp_headroom_sec"));
+        var hrEn = new CheckBox { Content = L.T("dsp_headroom_en"), IsChecked = d.HeadroomEnabled };
+        hrEn.IsCheckedChanged += (_, _) => { d.HeadroomEnabled = hrEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(hrEn);
+        var (hrPanel, hrSlider) = MakeSlider(-24, 0, 0.5, d.HeadroomDb, v => $"{v:0.0} dB", v => { d.HeadroomDb = v; owner.ApplyDspSettings(); });
+        hrPanel.Children.Add(Btn("-3 dB", () => hrSlider.Value = -3.0));
+        hrPanel.Children.Add(Btn("-6 dB", () => hrSlider.Value = -6.0));
+        foreach (var b in hrPanel.Children.OfType<Button>()) { b.MinWidth = 54; b.Padding = new Thickness(6, 3); }
+        root.Children.Add(Row("dsp_headroom_db", hrPanel));
+
+        var limEn = new CheckBox { Content = L.T("dsp_limiter_en"), IsChecked = d.LimiterEnabled };
+        limEn.IsCheckedChanged += (_, _) => { d.LimiterEnabled = limEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(limEn);
+        var (limPanel, _) = MakeSlider(-6.0, -0.1, 0.1, d.LimiterThresholdDb, v => $"{v:0.0} dB", v => { d.LimiterThresholdDb = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_limiter_thresh", limPanel));
+
+        // 2. PCM Resampling
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_resample_sec"));
+        root.Children.Add(Row("dsp_resample_target", EnumCombo(d.ResamplerTarget, [
+            (ResamplerTargetMode.Off, L.T("off")),
+            (ResamplerTargetMode.MaxDacRate, "Max DAC Rate"),
+            (ResamplerTargetMode.FamilyPowerOf2, "Family Power-of-2"),
+            (ResamplerTargetMode.FixedRate, "Fixed Rate")
+        ], v => { d.ResamplerTarget = v; owner.ApplyDspSettings(reopenStream: true); })));
+        int[] rates = [44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000, 705600, 768000];
+        root.Children.Add(Row("dsp_resample_rate", Combo(rates.Select(r => (r.ToString(), $"{r / 1000.0:0.#} kHz")).ToArray(), d.ResamplerFixedRate.ToString(), v => { d.ResamplerFixedRate = int.Parse(v); owner.ApplyDspSettings(reopenStream: true); })));
+        root.Children.Add(Row("dsp_resample_filter", EnumCombo(d.ResamplerFilter, [
+            (ResamplerFilter.Sinc, "Sinc"),
+            (ResamplerFilter.PolyphaseLinearPhase, "Polyphase Linear Phase"),
+            (ResamplerFilter.PolyphaseMinimumPhase, "Polyphase Minimum Phase"),
+            (ResamplerFilter.PolyphaseGaussApodizing, "Polyphase Gauss Apodizing"),
+            (ResamplerFilter.PolyphaseLanczos, "Polyphase Lanczos"),
+            (ResamplerFilter.PolyphaseHalfband, "Polyphase Halfband"),
+            (ResamplerFilter.ClosedFormFft, "Closed-Form FFT"),
+            (ResamplerFilter.FftSincM, "FFT Sinc-M"),
+            (ResamplerFilter.FftSincL, "FFT Sinc-L")
+        ], v => { d.ResamplerFilter = v; owner.ApplyDspSettings(reopenStream: true); })));
+
+        // 3. Parametric EQ
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_peq_sec"));
+        var peqEn = new CheckBox { Content = L.T("dsp_peq_en"), IsChecked = d.PeqEnabled };
+        peqEn.IsCheckedChanged += (_, _) => { d.PeqEnabled = peqEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(peqEn);
+        var (peqPrePanel, peqPreSlider) = MakeSlider(-24, 12, 0.5, d.PeqPreampDb, v => $"{v:+0.0;-0.0;0.0} dB", v => { d.PeqPreampDb = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_peq_preamp", peqPrePanel));
+        var peqSummary = new TextBlock { Text = L.F("dsp_peq_bands", d.PeqBands.Count), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+        peqSummary.Classes.Add("sec");
+        var peqImport = Btn(L.T("dsp_peq_import"), async () =>
+        {
+            var files = await getWin().StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("AutoEQ / APO (*.txt)") { Patterns = ["*.txt"] }]
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
+            {
+                var text = await File.ReadAllTextAsync(path);
+                var (preamp, bands) = ParametricEq.ParseAutoEq(text);
+                d.PeqPreampDb = preamp;
+                d.PeqBands = bands;
+                d.PeqEnabled = true;
+                peqEn.IsChecked = true;
+                peqPreSlider.Value = Math.Clamp(preamp, -24, 12);
+                peqSummary.Text = L.F("dsp_peq_bands", d.PeqBands.Count);
+                owner.ApplyDspSettings();
+            }
+        });
+        var peqClear = Btn(L.T("dsp_peq_clear"), () =>
+        {
+            d.PeqBands.Clear();
+            d.PeqEnabled = false;
+            peqEn.IsChecked = false;
+            peqSummary.Text = L.F("dsp_peq_bands", 0);
+            owner.ApplyDspSettings();
+        });
+        root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { peqSummary, peqImport, peqClear } });
+
+        // 4. FIR Convolution Engine
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_conv_sec"));
+        var convEn = new CheckBox { Content = L.T("dsp_conv_en"), IsChecked = d.ConvolutionEnabled };
+        convEn.IsCheckedChanged += (_, _) => { d.ConvolutionEnabled = convEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(convEn);
+        var convPath = new TextBox { Text = d.ConvolutionIrPath, IsReadOnly = true };
+        var convClear = Btn(L.T("clear"), () => { d.ConvolutionIrPath = ""; d.ConvolutionEnabled = false; convEn.IsChecked = false; convPath.Text = ""; owner.ApplyDspSettings(); });
+        var convBrowse = Btn(L.T("dsp_conv_browse"), async () =>
+        {
+            var files = await getWin().StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("Impulse Response (*.wav, *.cfg)") { Patterns = ["*.wav", "*.cfg"] }]
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
+            {
+                d.ConvolutionIrPath = path;
+                d.ConvolutionEnabled = true;
+                convEn.IsChecked = true;
+                convPath.Text = path;
+                owner.ApplyDspSettings();
+            }
+        });
+        var convRow = new DockPanel();
+        DockPanel.SetDock(convClear, Dock.Right); convClear.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(convBrowse, Dock.Right); convBrowse.Margin = new Thickness(8, 0, 0, 0);
+        convRow.Children.AddRange([convClear, convBrowse, convPath]);
+        root.Children.Add(Row("dsp_conv_ir", convRow));
+        var (convGainPanel, _) = MakeSlider(-24, 12, 0.5, d.ConvolutionGainDb, v => $"{v:+0.0;-0.0;0.0} dB", v => { d.ConvolutionGainDb = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_conv_gain", convGainPanel));
+
+        // 5. Headphone Crossfeed (BS2B)
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_crossfeed_sec"));
+        root.Children.Add(Row("dsp_crossfeed_preset", EnumCombo(d.CrossfeedPreset, [
+            (CrossfeedPreset.Off, L.T("off")),
+            (CrossfeedPreset.Default, "Default (700Hz / 4.5dB)"),
+            (CrossfeedPreset.ChuMoy, "Chu Moy (700Hz / 6.0dB)"),
+            (CrossfeedPreset.JanMeier, "Jan Meier (650Hz / 9.5dB)"),
+            (CrossfeedPreset.Custom, L.T("custom"))
+        ], v => { d.CrossfeedPreset = v; owner.ApplyDspSettings(); })));
+        var (cfCutPanel, _) = MakeSlider(300, 2000, 10, d.CrossfeedFcut, v => $"{(int)v} Hz", v => { d.CrossfeedFcut = (int)v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_crossfeed_fcut", cfCutPanel));
+        var (cfFeedPanel, _) = MakeSlider(1.0, 15.0, 0.5, d.CrossfeedFeedDb, v => $"{v:0.0} dB", v => { d.CrossfeedFeedDb = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_crossfeed_feed", cfFeedPanel));
+
+        // 6. Volume Leveling & ISO 226 Adaptive Loudness
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_loudness_sec"));
+        root.Children.Add(Row("dsp_loudness_mode", EnumCombo(d.LoudnessMode, [
+            (LoudnessMode.Off, L.T("off")),
+            (LoudnessMode.DynamicRms, "Dynamic RMS Normalizer"),
+            (LoudnessMode.EbuR128Track, "EBU R128 (Track)"),
+            (LoudnessMode.EbuR128Album, "EBU R128 (Album)")
+        ], v => { d.LoudnessMode = v; owner.ApplyDspSettings(); })));
+        var (lufsPanel, _) = MakeSlider(-23, -9, 0.5, d.TargetLufs, v => $"{v:0.0} LUFS", v => { d.TargetLufs = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_loudness_lufs", lufsPanel));
+        var tpEn = new CheckBox { Content = L.T("dsp_loudness_tp"), IsChecked = d.PreventLoudnessClipping };
+        tpEn.IsCheckedChanged += (_, _) => { d.PreventLoudnessClipping = tpEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(tpEn);
+        Button analyzeBtn = null!;
+        analyzeBtn = Btn(L.T("dsp_loudness_analyze"), async () =>
+        {
+            analyzeBtn.IsEnabled = false;
+            try
+            {
+                await Task.Run(() => owner.Lib.AnalyzeLoudness(owner.Lib.Tracks, (done, total) =>
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => analyzeBtn.Content = L.F("dsp_loudness_analyzing", done, total))));
+            }
+            finally
+            {
+                analyzeBtn.Content = L.T("dsp_loudness_analyze");
+                analyzeBtn.IsEnabled = true;
+                owner.ApplyDspSettings();
+            }
+        });
+        root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { analyzeBtn } });
+
+        var adapEn = new CheckBox { Content = L.T("dsp_adaptive_en"), IsChecked = d.AdaptiveLoudnessEnabled, Margin = new Thickness(0, 4, 0, 0) };
+        adapEn.IsCheckedChanged += (_, _) => { d.AdaptiveLoudnessEnabled = adapEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(adapEn);
+        var (adapBassPanel, _) = MakeSlider(0.0, 2.0, 0.1, d.AdaptiveBassSteepness, v => $"{v:0.0}x", v => { d.AdaptiveBassSteepness = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_adaptive_bass", adapBassPanel));
+        var (adapTrebPanel, _) = MakeSlider(0.0, 2.0, 0.1, d.AdaptiveTrebleSteepness, v => $"{v:0.0}x", v => { d.AdaptiveTrebleSteepness = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_adaptive_treble", adapTrebPanel));
+
+        // 7. Speaker Setup & Channel Routing
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_speaker_sec"));
+        var spEn = new CheckBox { Content = L.T("dsp_speaker_en"), IsChecked = d.SpeakerSetupEnabled };
+        spEn.IsCheckedChanged += (_, _) => { d.SpeakerSetupEnabled = spEn.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(spEn);
+        var chMode = Math.Abs(d.MixLL - 0.5) < 0.01 && Math.Abs(d.MixRL - 0.5) < 0.01 ? "mono"
+            : Math.Abs(d.MixLL) < 0.01 && Math.Abs(d.MixRL - 1.0) < 0.01 ? "swap" : "stereo";
+        root.Children.Add(Row("dsp_speaker_mode", Combo([("stereo", "Stereo"), ("mono", "Mono"), ("swap", "Swap L/R")], chMode, v =>
+        {
+            if (v == "mono") { d.MixLL = 0.5; d.MixRL = 0.5; d.MixLR = 0.5; d.MixRR = 0.5; }
+            else if (v == "swap") { d.MixLL = 0.0; d.MixRL = 1.0; d.MixLR = 1.0; d.MixRR = 0.0; }
+            else { d.MixLL = 1.0; d.MixRL = 0.0; d.MixLR = 0.0; d.MixRR = 1.0; }
+            owner.ApplyDspSettings();
+        })));
+        var (lgPanel, _) = MakeSlider(-24, 12, 0.5, d.LeftGainDb, v => $"{v:+0.0;-0.0;0.0} dB", v => { d.LeftGainDb = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_speaker_lgain", lgPanel));
+        var (rgPanel, _) = MakeSlider(-24, 12, 0.5, d.RightGainDb, v => $"{v:+0.0;-0.0;0.0} dB", v => { d.RightGainDb = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_speaker_rgain", rgPanel));
+        var (ldPanel, _) = MakeSlider(0, 1000, 5, d.LeftDistanceCm, v => $"{(int)v} cm", v => { d.LeftDistanceCm = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_speaker_ldist", ldPanel));
+        var (rdPanel, _) = MakeSlider(0, 1000, 5, d.RightDistanceCm, v => $"{(int)v} cm", v => { d.RightDistanceCm = v; owner.ApplyDspSettings(); });
+        root.Children.Add(Row("dsp_speaker_rdist", rdPanel));
+        var invL = new CheckBox { Content = L.T("dsp_speaker_linv"), IsChecked = d.InvertLeft };
+        invL.IsCheckedChanged += (_, _) => { d.InvertLeft = invL.IsChecked == true; owner.ApplyDspSettings(); };
+        var invR = new CheckBox { Content = L.T("dsp_speaker_rinv"), IsChecked = d.InvertRight };
+        invR.IsCheckedChanged += (_, _) => { d.InvertRight = invR.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { invL, invR } });
+
+        // 8. RIAA Phono EQ & Source Cleanup
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_riaa_sec"));
+        var riaaEn = new CheckBox { Content = L.T("dsp_riaa_en"), IsChecked = d.RiaaEnabled };
+        riaaEn.IsCheckedChanged += (_, _) => { d.RiaaEnabled = riaaEn.IsChecked == true; owner.ApplyDspSettings(); };
+        var riaaSub = new CheckBox { Content = L.T("dsp_riaa_sub"), IsChecked = d.RiaaSubsonic20Hz };
+        riaaSub.IsCheckedChanged += (_, _) => { d.RiaaSubsonic20Hz = riaaSub.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { riaaEn, riaaSub } });
+        root.Children.Add(Row("dsp_cleanup_mode", EnumCombo(d.CleanupFilter, [
+            (CleanupFilterMode.Off, L.T("off")),
+            (CleanupFilterMode.Junk50k, "Junk 50 kHz"),
+            (CleanupFilterMode.Junk40k, "Junk 40 kHz"),
+            (CleanupFilterMode.Junk30k, "Junk 30 kHz"),
+            (CleanupFilterMode.Junk18kLinear, "Junk 18 kHz (Linear)"),
+            (CleanupFilterMode.Junk20kLinear, "Junk 20 kHz (Linear)"),
+            (CleanupFilterMode.Junk18kMin, "Junk 18 kHz (Min Phase)"),
+            (CleanupFilterMode.Junk20kMin, "Junk 20 kHz (Min Phase)"),
+            (CleanupFilterMode.Source8x, "Source 8x"),
+            (CleanupFilterMode.Source4x, "Source 4x"),
+            (CleanupFilterMode.Source2x, "Source 2x")
+        ], v => { d.CleanupFilter = v; owner.ApplyDspSettings(); })));
+        var skipDsd = new CheckBox { Content = L.T("dsp_cleanup_dsd"), IsChecked = d.CleanupSkipDsd };
+        skipDsd.IsCheckedChanged += (_, _) => { d.CleanupSkipDsd = skipDsd.IsChecked == true; owner.ApplyDspSettings(); };
+        root.Children.Add(skipDsd);
+
+        // 9. Dithering & Noise Shaping
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_dither_sec"));
+        root.Children.Add(Row("dsp_dither", EnumCombo(d.Dither, [
+            (DitherType.None, L.T("off")),
+            (DitherType.Rpdf, "RPDF"),
+            (DitherType.Tpdf, "TPDF"),
+            (DitherType.Gauss, "Gauss")
+        ], v => { d.Dither = v; owner.ApplyDspSettings(); })));
+        root.Children.Add(Row("dsp_shaper", EnumCombo(d.NoiseShaper, [
+            (NoiseShaperType.None, L.T("off")),
+            (NoiseShaperType.Ns1, "NS1"),
+            (NoiseShaperType.Ns5, "NS5"),
+            (NoiseShaperType.Ns9, "NS9")
+        ], v => { d.NoiseShaper = v; owner.ApplyDspSettings(); })));
+
+        // 10. DSD / SDM Engine
+        root.Children.Add(Sep());
+        root.Children.Add(Sec("dsp_dsd_sec"));
+        root.Children.Add(Row("dsp_dsd_noise", EnumCombo(d.DsdNoiseFilter, [
+            (DsdPcmNoiseFilter.Low30k, "Low (30 kHz)"),
+            (DsdPcmNoiseFilter.Normal50k, "Normal (50 kHz)"),
+            (DsdPcmNoiseFilter.High70k, "High (70 kHz)"),
+            (DsdPcmNoiseFilter.Ultra100k, "Ultra (100 kHz)"),
+            (DsdPcmNoiseFilter.Flat, "Flat")
+        ], v => { d.DsdNoiseFilter = v; owner.ApplyDspSettings(); })));
+        root.Children.Add(Row("dsp_sdm_mod", EnumCombo(d.SdmModulator, [
+            (SdmModulatorType.Off, L.T("off")),
+            (SdmModulatorType.Dsd5, "DSD5"),
+            (SdmModulatorType.Asdm5, "ASDM5"),
+            (SdmModulatorType.Dsd7, "DSD7"),
+            (SdmModulatorType.Asdm7, "ASDM7"),
+            (SdmModulatorType.Asdm7Ec, "ASDM7EC")
+        ], v => { d.SdmModulator = v; owner.ApplyDspSettings(reopenStream: true); })));
+        root.Children.Add(Row("dsp_sdm_rate", EnumCombo(d.SdmTargetRate, [
+            (SdmRate.Dsd64, "DSD64 (2.8 MHz)"),
+            (SdmRate.Dsd128, "DSD128 (5.6 MHz)"),
+            (SdmRate.Dsd256, "DSD256 (11.2 MHz)"),
+            (SdmRate.Dsd512, "DSD512 (22.6 MHz)")
+        ], v => { d.SdmTargetRate = v; owner.ApplyDspSettings(reopenStream: true); })));
+
+        return (new ScrollViewer { Height = 430, Content = root }, clipTimer);
     }
 
     public static async Task MissingFiles(MainWindow owner)

@@ -5,8 +5,10 @@
     <ApplicationIcon Condition="Exists('Assets/icon.ico')">Assets/icon.ico</ApplicationIcon>
     <ServerGarbageCollection>false</ServerGarbageCollection><ConcurrentGarbageCollection>true</ConcurrentGarbageCollection><TieredPGO>false</TieredPGO>
     <InvariantGlobalization>false</InvariantGlobalization><UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <NoWarn>$(NoWarn);IL2104</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <TrimmerRootAssembly Include="TagLibSharp" />
     <AvaloniaResource Include="Assets/**" />
     <Content Include="dsee\**" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Avalonia" Version="12.2.2" />

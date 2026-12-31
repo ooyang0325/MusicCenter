@@ -327,8 +327,17 @@ public static partial class Dialogs
         var (dspTab, clipTimer) = DspEngineTab(owner, () => w, Row, Combo);
         static TabItem Tab(string k, Control c)
         {
-            Control body = c is ScrollViewer ? c : new ScrollViewer { BringIntoViewOnFocusChange = false, Content = c };
-            body.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
+            Control body;
+            if (c is ScrollViewer sv)
+            {
+                if (sv.Content is Control inner) inner.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
+                body = sv;
+            }
+            else
+            {
+                c.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
+                body = new ScrollViewer { BringIntoViewOnFocusChange = false, Content = c };
+            }
             return new() { Header = L.T(k), FontSize = 16, Content = new Border { Padding = new Thickness(0, 14, 0, 0), Height = 450, Child = body } };
         }
         var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("dspengine", dspTab), Tab("sharelib", dlnaPanel), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) }, SelectedIndex = Math.Clamp(initialTab, 0, 5) };
@@ -680,8 +689,8 @@ public static partial class Dialogs
             (SdmRate.Dsd512, "DSD512 (22.6 MHz)")
         ], v => { d.SdmTargetRate = v; owner.ApplyDspSettings(reopenStream: true); })));
 
+        root.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
         var dspScroll = new ScrollViewer { Height = 436, BringIntoViewOnFocusChange = false, Content = root };
-        dspScroll.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
         return (dspScroll, clipTimer);
     }
 

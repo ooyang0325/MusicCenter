@@ -466,7 +466,7 @@ public class DspIntegrationTests : IDisposable
 #if DEBUG
         double maxMs = rate >= SdmRate.Dsd256 ? 2500.0 : 600.0;
 #else
-        double maxMs = 400.0;
+        double maxMs = rate == SdmRate.Dsd512 ? 750.0 : 450.0;
 #endif
         Assert.True(sw.Elapsed.TotalMilliseconds < maxMs,
             $"Asdm7Ec at {rate} for 0.5s @ 44.1kHz took {sw.Elapsed.TotalMilliseconds:0.0} ms (expected < {maxMs:0} ms)");

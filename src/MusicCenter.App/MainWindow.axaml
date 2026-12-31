@@ -34,7 +34,7 @@
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,8,16,0">
             <TextBlock Name="TimeText" Classes="sec" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" FontFeatures="tnum" />
             <Button Name="BDsee" Classes="icon" ToolTip.Tip="{a:T dsee}" AutomationProperties.Name="{a:T dsee}"><PathIcon Data="{StaticResource IDsee}" /></Button>
-            <Button Name="BDsp" Classes="icon" Width="36" ToolTip.Tip="{a:T dspengine}" AutomationProperties.Name="{a:T dspengine}"><TextBlock Text="DSP" FontSize="11" FontWeight="SemiBold" LineHeight="14" VerticalAlignment="Center" /></Button>
+            <Button Name="BDsp" Classes="icon" ToolTip.Tip="{a:T dspengine}" AutomationProperties.Name="{a:T dspengine}"><PathIcon Data="{StaticResource IDsp}" /></Button>
             <Button Name="BEq" Classes="icon" ToolTip.Tip="{a:T eq}" AutomationProperties.Name="{a:T eq}"><PathIcon Data="{StaticResource IEq}" /></Button>
             <Button Name="BOut" Classes="icon" ToolTip.Tip="{a:T output}" AutomationProperties.Name="{a:T output}"><PathIcon Data="{StaticResource IOutput}" /></Button>
             <Button Name="BLyrics" Classes="icon" ToolTip.Tip="{a:T lyrics}" AutomationProperties.Name="{a:T lyrics}"><PathIcon Data="{StaticResource ILyrics}" /></Button>

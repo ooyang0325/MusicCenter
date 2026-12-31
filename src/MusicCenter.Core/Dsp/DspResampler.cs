@@ -170,9 +170,21 @@ public sealed class PcmResampler
         if (_passthrough) return inFrames * 2;
 
         long baseFrames = ((long)inFrames * _outRate + _inRate - 1) / _inRate;
-        int extraFrames = 64;
-        if (_closedForm != null) extraFrames += _closedForm.MaxBlockOutFrames;
-        if (_overlapSave != null) extraFrames += _overlapSave.MaxBlockOutFrames;
+        long extraFrames = 64;
+        if (_closedForm != null)
+        {
+            long cfFrames = _closedForm.MaxBlockOutFrames;
+            if (_postPolyphase != null)
+                cfFrames = (cfFrames * _postPolyphase.L + _postPolyphase.M - 1) / _postPolyphase.M + 4;
+            extraFrames += cfFrames;
+        }
+        if (_overlapSave != null)
+        {
+            long osFrames = _overlapSave.MaxBlockOutFrames;
+            if (_postPolyphase != null)
+                osFrames = (osFrames * _postPolyphase.L + _postPolyphase.M - 1) / _postPolyphase.M + 4;
+            extraFrames += osFrames;
+        }
         if (_halfband != null) extraFrames += _halfband.Ratio;
 
         return (int)((baseFrames + extraFrames) * 2);
@@ -455,6 +467,9 @@ public sealed class PcmResampler
         private int _histPos;
         private int _phase;
         private int _neededInputFrames;
+
+        public int L => _l;
+        public int M => _m;
 
         public PolyphaseCore(int inRate, int outRate, ResamplerFilter filter)
         {

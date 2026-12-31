@@ -142,6 +142,26 @@ static class DspBench
             });
         }
 
+        // 4b. PCM 768 kHz -> DSD512x48 (24.576 MHz, 32x oversampling) SDM Modulators
+        foreach (var mod in new[] { SdmModulatorType.Dsd5, SdmModulatorType.Asdm7, SdmModulatorType.Asdm7Ec })
+        {
+            const int pcmRate = 768000, inFrames = 8192, blocks = 47; // ~0.5 s
+            var sdm = new SdmModulator();
+            sdm.Configure(pcmRate, SdmRate.Dsd512, mod);
+            var inp = new double[inFrames * 2];
+            for (int i = 0; i < inFrames; i++) { double v = Math.Sin(2 * Math.PI * 1000 * i / pcmRate) * 0.4; inp[i * 2] = v; inp[i * 2 + 1] = v; }
+            int dsdBytesPerBlock = inFrames * 4 + 64; // 32 bits/frame = 4 bytes/frame
+            var dsdL = new byte[dsdBytesPerBlock];
+            var dsdR = new byte[dsdBytesPerBlock];
+
+            Bench($"PCM 768k -> DSD512 24.58MHz ({mod}, multi-core)", (double)(blocks * inFrames) / pcmRate, () =>
+            {
+                long a0 = GC.GetAllocatedBytesForCurrentThread();
+                for (int b = 0; b < blocks; b++) sdm.ProcessToNativeDsd(inp, dsdL, dsdR);
+                return GC.GetAllocatedBytesForCurrentThread() - a0;
+            });
+        }
+
         // 5. DSD512 -> PCM 48-tap LUT Decimator
         {
             const int dsdRate = 22579200, bytesPerBlock = 32768, blocks = 43; // ~0.5 s of DSD512 (2,822,400 bytes/s)

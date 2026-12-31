@@ -41,9 +41,17 @@
 - **Dithering & Noise Shaping**：FastPRNG `RPDF` / `TPDF` / `Gauss` 抖動與高階誤差回饋噪聲整形（`NS1` / `NS5` / `NS9`），於 16 / 24 / 32-bit 量化邊界執行。
 - **響度與空間處理**：**EBU R128**（Track / Album LUFS 與 4× True Peak 曲庫掃描）、**ISO 226** 隨音量自適應等響度、**BS2B** 雙精度耳機交叉饋電、**Speaker Setup**（2×2 混音矩陣、獨立增益、反相、喇叭距離→樣本延遲）、**RIAA 黑膠等化**（含 50 kHz 補充極點與 20 Hz Subsonic）與 **10 種 Source Cleanup / Junk Filters**。
 
+![64-bit DSP 引擎設定介面](docs/shot-dsp.png)
+
+![64-bit DSP 與 SDM 即時效能實測（Raspberry Pi 5 ARM64 vs Windows x64）](docs/bench-dsp.png)
+
 ### 5. DSEE Ultimate（純 C# 潔淨室實作）
 - **雙階段修復**：結合 STFT 域 SRDN DenseNet 動態範圍修復與 DSX v2 高頻／超高頻合成，同時支援**即時播放升頻**與**轉檔輸出**（48 / 96 / 192 kHz）。
 - **無接縫串流**：內建 32-tap Kaiser-sinc 重採樣與重疊交叉淡化，確保長時間即時升頻播放平順無雜音，開啟時亦自動提升獨佔裝置的輸出取樣率。
+
+![DSEE Ultimate 與即時 Signal Path 訊號路徑](docs/shot-dsee.png)
+
+![DSEE Ultimate 實測 0–48 kHz 高頻還原頻譜圖](docs/bench-dsee.png)
 
 ### 6. Walkman 傳輸、曲目辨識與 12 TONE
 - **Walkman / 外接裝置**：支援以磁碟（MSC）掛載的 Walkman 與資料夾裝置，提供右側停靠式傳輸面板與「未傳輸」檢視，採用**分批串流掃描 + 持久化快取**即時顯示曲目；支援依格式／位元率自動轉檔傳輸（內建 FLAC / WAV / MP3 編碼，AAC 透過 macOS `afconvert` 或系統 `ffmpeg`）。

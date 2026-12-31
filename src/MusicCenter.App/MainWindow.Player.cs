@@ -26,6 +26,7 @@ public partial class MainWindow
         Vol.Value = s.Volume; Vol.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) { s.Volume = Vol.Value; s.Muted = false; ApplyVolume(); Lib.MarkDirty(); } };
         Vol.PointerWheelChanged += (_, e) => { Vol.Value += Math.Sign(e.Delta.Y) * .03; e.Handled = true; };
         BDsee.Click += (_, _) => { s.DseeEnabled = !s.DseeEnabled; Lib.MarkDirty(); ReloadCurrentForDsee(); };
+        BDsp.Click += async (_, _) => await Dialogs.Settings(this, 3);
         BEq.Click += (_, _) => ShowEq(); BOut.Click += (_, _) => ShowOutputs(); BQueue.Click += (_, _) => ShowQueue();
         BSignalPath.Click += (_, _) => ShowSignalPath(BSignalPath);
         BLyrics.Click += (_, _) => { LyricsView.Toggle(); BLyrics.Classes.Set("on", LyricsView.IsVisible); };
@@ -80,6 +81,7 @@ public partial class MainWindow
     internal void ApplyDspSettings(bool reopenStream = false)
     {
         Player.ApplyDspSettings(Lib.Settings.Dsp);
+        BDsp.Classes.Set("on", Player.Pipe.Dsp.HasActivePcmDsp || Player.Pipe.Dsp.SdmEnabled);
         Lib.MarkDirty();
         UpdateSignalDot();
         if (reopenStream && Player.Current != null && Player.Loaded && Player.Index >= 0)
@@ -102,6 +104,7 @@ public partial class MainWindow
         var wantDsd = s.DsdMode switch { "native" => DsdMode.Native, "dop" => DsdMode.Dop, "pcm" => DsdMode.Pcm, _ => DsdMode.Auto };
         if (Player.DsdMode != wantDsd) Player.SetDsdMode(wantDsd);
         Player.ApplyDspSettings(s.Dsp);
+        BDsp.Classes.Set("on", Player.Pipe.Dsp.HasActivePcmDsp || Player.Pipe.Dsp.SdmEnabled);
         UpdateSignalDot();
     }
     internal static Color SignalColor(SignalQuality q) => q switch

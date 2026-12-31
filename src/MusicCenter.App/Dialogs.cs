@@ -249,7 +249,7 @@ public static partial class Dialogs
         await w.ShowDialog(owner); return result;
     }
 
-    public static async Task Settings(MainWindow owner)
+    public static async Task Settings(MainWindow owner, int initialTab = 0)
     {
         var s = owner.Lib.Settings; Window w = null!; var p = new StackPanel { Spacing = 14 };
         Control Row(string label, Control c) { var g = new Grid { ColumnDefinitions = new ColumnDefinitions("220,*") }; Grid.SetColumn(c, 1); g.Children.AddRange([new TextBlock { Text = L.T(label), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, c]); return g; }
@@ -325,9 +325,16 @@ public static partial class Dialogs
         dlnaPanel.Children.AddRange([dlnaOn, Row("dlnaname", dlnaName), Row("dlnaport", dlnaPort), dlnaStatus]);
 
         var (dspTab, clipTimer) = DspEngineTab(owner, () => w, Row, Combo);
-        static TabItem Tab(string k, Control c) => new() { Header = L.T(k), FontSize = 16, Content = new Border { Padding = new Thickness(0, 14, 0, 0), MinHeight = 430, Child = c } };
-        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("dspengine", dspTab), Tab("sharelib", dlnaPanel), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) } };
+        static TabItem Tab(string k, Control c)
+        {
+            Control body = c is ScrollViewer ? c : new ScrollViewer { BringIntoViewOnFocusChange = false, Content = c };
+            body.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
+            return new() { Header = L.T(k), FontSize = 16, Content = new Border { Padding = new Thickness(0, 14, 0, 0), Height = 450, Child = body } };
+        }
+        var tabs = new TabControl { Padding = new Thickness(0), ItemsSource = new[] { Tab("general", p), Tab("songcolumns", colsPanel), Tab("playback", pb), Tab("dspengine", dspTab), Tab("sharelib", dlnaPanel), Tab("infotab", FetchSettings(owner, () => w, Row, Combo)) }, SelectedIndex = Math.Clamp(initialTab, 0, 5) };
         w = Win(L.T("settings"), 680, new StackPanel { Children = { tabs, Bar(Btn(L.T("close"), () => w.Close(), true)) } });
+        w.SizeToContent = SizeToContent.Manual;
+        w.Height = 610;
         w.Closed += (_, _) => clipTimer.Stop();
         await w.ShowDialog(owner); _ = owner.Auto();
     }
@@ -365,21 +372,32 @@ public static partial class Dialogs
         }
 
         // Live Status & Clipping Indicator
+        var clipOkBrush = new SolidColorBrush(Color.Parse("#10B981"));
+        var clipErrBrush = new SolidColorBrush(Color.Parse("#EF4444"));
         var clipText = new TextBlock { FontWeight = FontWeight.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        string? lastClipStr = null;
         void UpdateClip()
         {
             var cd = owner.Player.Pipe.Dsp.Clipping;
+            string nextStr;
+            IBrush nextBrush;
             if (cd.ClippedRecently)
             {
                 var pk = cd.PeakDbfs;
                 var pkStr = double.IsNegativeInfinity(pk) ? "-∞" : $"{pk:0.0}";
-                clipText.Text = $"CLIPPING ({cd.TotalClippedSamples} samples, Peak {pkStr} dBFS)";
-                clipText.Foreground = new SolidColorBrush(Color.Parse("#EF4444"));
+                nextStr = $"CLIPPING ({cd.TotalClippedSamples} samples, Peak {pkStr} dBFS)";
+                nextBrush = clipErrBrush;
             }
             else
             {
-                clipText.Text = L.T("dsp_clipping_ok");
-                clipText.Foreground = new SolidColorBrush(Color.Parse("#10B981"));
+                nextStr = L.T("dsp_clipping_ok");
+                nextBrush = clipOkBrush;
+            }
+            if (nextStr != lastClipStr)
+            {
+                lastClipStr = nextStr;
+                clipText.Text = nextStr;
+                clipText.Foreground = nextBrush;
             }
         }
         UpdateClip();
@@ -662,7 +680,9 @@ public static partial class Dialogs
             (SdmRate.Dsd512, "DSD512 (22.6 MHz)")
         ], v => { d.SdmTargetRate = v; owner.ApplyDspSettings(reopenStream: true); })));
 
-        return (new ScrollViewer { Height = 430, Content = root }, clipTimer);
+        var dspScroll = new ScrollViewer { Height = 436, BringIntoViewOnFocusChange = false, Content = root };
+        dspScroll.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled = true);
+        return (dspScroll, clipTimer);
     }
 
     public static async Task MissingFiles(MainWindow owner)

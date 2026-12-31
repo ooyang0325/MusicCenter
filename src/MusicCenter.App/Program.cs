@@ -18,6 +18,7 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Contains("--self-test")) return SelfTest.Run();
+        if (args.Contains("--bench-dsp")) return DspBench.Run();
         if (args.Contains("--bench-ui")) return UiBench.Run();
         Args = args;
         return Build().StartWithClassicDesktopLifetime(args);

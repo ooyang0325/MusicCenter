@@ -75,13 +75,13 @@ public sealed class DeviceOutput : IAudioOutput
         if (desiredRate <= 0) return fallback ?? 48000;
         if (supports(desiredRate)) return desiredRate;
 
-        int[] fam44 = [352800, 176400, 88200, 44100];
-        int[] fam48 = [384000, 192000, 96000, 48000];
+        int[] fam44 = [705600, 352800, 176400, 88200, 44100];
+        int[] fam48 = [768000, 384000, 192000, 96000, 48000];
         int[] sameFam = desiredRate % 44100 == 0 ? fam44 : desiredRate % 48000 == 0 ? fam48 : [];
         foreach (var r in sameFam.Where(r => r < desiredRate)) if (supports(r)) return r;
         foreach (var r in sameFam.Where(r => r > desiredRate).Order()) if (supports(r)) return r;
 
-        int[] all = [384000, 352800, 192000, 176400, 96000, 88200, 48000, 44100];
+        int[] all = [768000, 705600, 384000, 352800, 192000, 176400, 96000, 88200, 48000, 44100];
         foreach (var r in all.Where(r => r <= desiredRate)) if (supports(r)) return r;
         foreach (var r in all.Where(r => r > desiredRate).Order()) if (supports(r)) return r;
         return fallback ?? desiredRate;

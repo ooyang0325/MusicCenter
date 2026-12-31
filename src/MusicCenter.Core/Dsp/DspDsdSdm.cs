@@ -450,7 +450,6 @@ public sealed class SdmModulator
         private double[] _a = Asdm7A;
         private double[] _g = Asdm7G;
         private int _order = 7;
-        private int _resonators = 3;
         private bool _ecEnabled;
         private double _phaseStep;
 
@@ -471,18 +470,18 @@ public sealed class SdmModulator
             switch (type)
             {
                 case SdmModulatorType.Dsd5:
-                    _order = 5; _resonators = 2; _a = Dsd5A; _g = Dsd5G;
+                    _order = 5; _a = Dsd5A; _g = Dsd5G;
                     break;
                 case SdmModulatorType.Asdm5:
-                    _order = 5; _resonators = 2; _a = Asdm5A; _g = Asdm5G;
+                    _order = 5; _a = Asdm5A; _g = Asdm5G;
                     break;
                 case SdmModulatorType.Dsd7:
-                    _order = 7; _resonators = 3; _a = Dsd7A; _g = Dsd7G;
+                    _order = 7; _a = Dsd7A; _g = Dsd7G;
                     break;
                 case SdmModulatorType.Asdm7:
                 case SdmModulatorType.Asdm7Ec:
                 default:
-                    _order = 7; _resonators = 3; _a = Asdm7A; _g = Asdm7G;
+                    _order = 7; _a = Asdm7A; _g = Asdm7G;
                     break;
             }
 
@@ -495,10 +494,17 @@ public sealed class SdmModulator
             int maxBytes = dsdOut.Length;
             double phaseStep = _phaseStep;
             int order = _order;
-            int resonators = _resonators;
             double[] a = _a;
             double[] g = _g;
             bool ec = _ecEnabled;
+
+            double x0 = _x[0], x1 = _x[1], x2 = _x[2], x3 = _x[3], x4 = _x[4], x5 = _x[5], x6 = _x[6];
+            double a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4];
+            double a5 = order == 7 ? a[5] : 0.0;
+            double a6 = order == 7 ? a[6] : 0.0;
+            double g0 = g[0], g1 = g[1];
+            double g2 = order == 7 ? g[2] : 0.0;
+            double[] ecWindow = _ecWindow;
 
             for (int n = 0; n < pcmIn.Length && bytesWritten < maxBytes; n++)
             {
@@ -521,27 +527,48 @@ public sealed class SdmModulator
 
                     // CRFB loop: delaying stage 0 + LDI resonator pairs
                     double y = _y;
-                    double x0Old = _x[0];
-                    _x[0] = x0Old + a[0] * (u - y);
-                    double prev = x0Old;
+                    double x0Old = x0;
+                    x0 = x0Old + a0 * (u - y);
 
-                    for (int m = 0; m < resonators; m++)
+                    double x2Old = x2;
+                    x1 = x1 + x0Old - g0 * x2Old - a1 * y;
+                    x2 = x2Old + x1 - a2 * y;
+
+                    double x4Old = x4;
+                    x3 = x3 + x2Old - g1 * x4Old - a3 * y;
+                    x4 = x4Old + x3 - a4 * y;
+
+                    double v;
+                    if (order == 7)
                     {
-                        int ii = 2 * m + 1;
-                        int jj = 2 * m + 2;
-                        double xjOld = _x[jj];
-                        _x[ii] = _x[ii] + prev - g[m] * xjOld - a[ii] * y;
-                        _x[jj] = xjOld + _x[ii] - a[jj] * y;
-                        prev = xjOld;
+                        double x6Old = x6;
+                        x5 = x5 + x4Old - g2 * x6Old - a5 * y;
+                        x6 = x6Old + x5 - a6 * y;
+                        v = x6;
+                    }
+                    else
+                    {
+                        v = x4;
                     }
 
                     // Stability guard against integrator latch-up on extreme signals
-                    double v = _x[order - 1];
-                    if (Math.Abs(v) > IntegratorGuardLimit || !double.IsFinite(v))
+                    if (!(v <= IntegratorGuardLimit && v >= -IntegratorGuardLimit))
                     {
-                        for (int k = 0; k < order; k++)
-                            _x[k] = double.IsFinite(_x[k]) ? Math.Clamp(_x[k] * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
-                        v = _x[order - 1];
+                        x0 = double.IsFinite(x0) ? Math.Clamp(x0 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                        x1 = double.IsFinite(x1) ? Math.Clamp(x1 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                        x2 = double.IsFinite(x2) ? Math.Clamp(x2 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                        x3 = double.IsFinite(x3) ? Math.Clamp(x3 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                        x4 = double.IsFinite(x4) ? Math.Clamp(x4 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                        if (order == 7)
+                        {
+                            x5 = double.IsFinite(x5) ? Math.Clamp(x5 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                            x6 = double.IsFinite(x6) ? Math.Clamp(x6 * 0.5, -IntegratorGuardLimit, IntegratorGuardLimit) : 0.0;
+                            v = x6;
+                        }
+                        else
+                        {
+                            v = x4;
+                        }
                     }
 
                     double yNew;
@@ -551,8 +578,8 @@ public sealed class SdmModulator
                         double vCorr = v + 0.015 * _ecErrPrev - 0.008 * density * (1.0 - density * density);
                         yNew = vCorr >= 0.0 ? 1.0 : -1.0;
                         _ecErrPrev = yNew - v;
-                        _ecSum -= _ecWindow[_ecIdx];
-                        _ecWindow[_ecIdx] = yNew;
+                        _ecSum -= ecWindow[_ecIdx];
+                        ecWindow[_ecIdx] = yNew;
                         _ecSum += yNew;
                         _ecIdx = (_ecIdx + 1) & (EcWindowSize - 1);
                     }
@@ -575,6 +602,7 @@ public sealed class SdmModulator
                     _phase -= 1.0;
             }
 
+            _x[0] = x0; _x[1] = x1; _x[2] = x2; _x[3] = x3; _x[4] = x4; _x[5] = x5; _x[6] = x6;
             return bytesWritten;
         }
 

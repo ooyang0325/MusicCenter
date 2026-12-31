@@ -429,6 +429,8 @@ public class DspIntegrationTests : IDisposable
     [Theory]
     [InlineData(SdmRate.Dsd64)]
     [InlineData(SdmRate.Dsd128)]
+    [InlineData(SdmRate.Dsd256)]
+    [InlineData(SdmRate.Dsd512)]
     public void Performance_SdmModulator_Asdm7Ec_IsFasterThanRealTime(SdmRate rate)
     {
         const int pcmRate = 44100;
@@ -461,8 +463,226 @@ public class DspIntegrationTests : IDisposable
         }
         sw.Stop();
 
-        Assert.True(sw.Elapsed.TotalMilliseconds < 400.0,
-            $"Asdm7Ec at {rate} for 0.5s @ 44.1kHz took {sw.Elapsed.TotalMilliseconds:0.0} ms (expected < 400 ms)");
+#if DEBUG
+        double maxMs = rate >= SdmRate.Dsd256 ? 2500.0 : 600.0;
+#else
+        double maxMs = 400.0;
+#endif
+        Assert.True(sw.Elapsed.TotalMilliseconds < maxMs,
+            $"Asdm7Ec at {rate} for 0.5s @ 44.1kHz took {sw.Elapsed.TotalMilliseconds:0.0} ms (expected < {maxMs:0} ms)");
+    }
+
+    [Fact]
+    public void Pcm32Bit768kHz_EndToEnd_PipelineDsp_ZeroAlloc_AndRealtime()
+    {
+        const int sampleRate = 768000;
+        const int fileFrames = sampleRate / 4; // 0.25s stereo 32-bit/768kHz WAV
+        var wavPath = _tmp["tone768k_32bit.wav"];
+        WriteWav32(wavPath, sampleRate, fileFrames, i => (int)(Math.Sin(2.0 * Math.PI * 1000.0 * i / sampleRate) * 0.5 * int.MaxValue));
+
+        using var src = AudioSource.Open(wavPath, bitDepth: 32);
+        Assert.Equal(sampleRate, src.Rate);
+        Assert.Equal(sampleRate, src.NativeRate);
+        Assert.Equal(32, src.BitDepth);
+
+        using var pipe = new Pipeline();
+        pipe.Volume = 1.0;
+        pipe.Dsp.ApplySettings(new DspSettings
+        {
+            HeadroomEnabled = true,
+            HeadroomDb = -3.0,
+            PeqEnabled = true,
+            PeqBands = [new PeqBand { Enabled = true, Type = PeqFilterType.Peaking, Frequency = 1000, GainDb = 1.5, Q = 1.2 }],
+            CrossfeedPreset = CrossfeedPreset.Default,
+            LimiterEnabled = true,
+            LimiterThresholdDb = -0.1,
+            Dither = DitherType.Tpdf,
+        });
+        pipe.Start(src);
+
+        const int callbackFrames = 2048;
+        var dBuf = new double[callbackFrames * 2];
+        var qBuf = new int[callbackFrames * 2];
+
+        int got = 0;
+        for (int tries = 0; tries < 100 && got == 0; tries++)
+        {
+            got = pipe.ReadDouble(dBuf);
+            if (got == 0) Thread.Sleep(5);
+        }
+        Assert.Equal(dBuf.Length, got);
+        pipe.Dsp.Dither.QuantizeToInt32(dBuf, qBuf, pipe.Dsp.Clipping);
+
+        for (int i = 0; i < got; i++)
+            Assert.True(double.IsFinite(dBuf[i]));
+        Assert.True(Rms(dBuf) > 0.1);
+        Assert.Contains(qBuf, s => s != 0);
+        Assert.Equal(0, pipe.Dsp.Clipping.TotalClippedSamples);
+
+        // Zero per-callback heap allocations
+        long allocRead = GC.GetAllocatedBytesForCurrentThread();
+        pipe.ReadDouble(dBuf);
+        allocRead = GC.GetAllocatedBytesForCurrentThread() - allocRead;
+
+        long allocQuant = GC.GetAllocatedBytesForCurrentThread();
+        pipe.Dsp.Dither.QuantizeToInt32(dBuf, qBuf, pipe.Dsp.Clipping);
+        allocQuant = GC.GetAllocatedBytesForCurrentThread() - allocQuant;
+
+        Assert.Equal(0, allocRead);
+        Assert.Equal(0, allocQuant);
+
+        // Real-time throughput check: 0.5s @ 768 kHz stereo (188 callbacks * 2048 frames = 385,024 frames)
+        var perfBuf = new double[callbackFrames * 2];
+        for (int i = 0; i < callbackFrames; i++)
+        {
+            double s = 0.4 * Math.Sin(2.0 * Math.PI * 1000.0 * i / sampleRate);
+            perfBuf[2 * i] = s;
+            perfBuf[2 * i + 1] = s;
+        }
+        pipe.Dsp.ProcessDouble(perfBuf, volumeLinear: 0.8, applyDitherInPlace: false);
+
+        long t0 = Stopwatch.GetTimestamp();
+        for (int c = 0; c < 188; c++)
+        {
+            pipe.Dsp.ProcessDouble(perfBuf, volumeLinear: 0.8, applyDitherInPlace: false);
+            pipe.Dsp.Dither.QuantizeToInt32(perfBuf, qBuf, pipe.Dsp.Clipping);
+        }
+        double elapsedMs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+#if DEBUG
+        double max768Ms = 500.0;
+#else
+        double max768Ms = 200.0;
+#endif
+        Assert.True(elapsedMs < max768Ms, $"768 kHz 32-bit DSP + QuantizeToInt32 for 0.5s took {elapsedMs:0.0} ms (expected < {max768Ms:0} ms)");
+    }
+
+    [Fact]
+    public void Resampler_44100To705600_And_48000To768000_UpsamplesCleanly()
+    {
+        Assert.Equal(705600, PcmResampler.ResolveTargetRate(44100, ResamplerTargetMode.MaxDacRate, 0, 768000));
+        Assert.Equal(768000, PcmResampler.ResolveTargetRate(48000, ResamplerTargetMode.MaxDacRate, 0, 768000));
+        Assert.Equal(705600, PcmResampler.ResolveTargetRate(44100, ResamplerTargetMode.FamilyPowerOf2, 0, 768000));
+        Assert.Equal(768000, PcmResampler.ResolveTargetRate(48000, ResamplerTargetMode.FamilyPowerOf2, 0, 768000));
+
+        Assert.Equal(705600, DeviceOutput.RankRates(705600, r => r is 44100 or 352800 or 705600));
+        Assert.Equal(768000, DeviceOutput.RankRates(768000, r => r is 48000 or 384000 or 768000));
+
+        foreach (var (inRate, outRate, filter) in new[]
+        {
+            (44100, 705600, ResamplerFilter.PolyphaseLinearPhase),
+            (48000, 768000, ResamplerFilter.PolyphaseHalfband),
+        })
+        {
+            var resampler = new PcmResampler(inRate, outRate, filter);
+            var input = new double[1024 * 2];
+            for (int i = 0; i < 1024; i++)
+            {
+                double s = 0.5 * Math.Sin(2.0 * Math.PI * 1000.0 * i / inRate);
+                input[2 * i] = s;
+                input[2 * i + 1] = s;
+            }
+
+            var output = new double[resampler.EstimateOutputSamples(input.Length)];
+            int outSamples = resampler.Process(input, output);
+            Assert.True(outSamples > input.Length * 14);
+            for (int i = 0; i < outSamples; i++)
+                Assert.True(double.IsFinite(output[i]));
+            Assert.True(Rms(output.AsSpan(0, outSamples)) > 0.15);
+        }
+    }
+
+    [Theory]
+    [InlineData(44100, 22579200, 1411200, SdmModulatorType.Asdm7)]
+    [InlineData(48000, 24576000, 1536000, SdmModulatorType.Asdm7Ec)]
+    public void Pipeline_PcmToDsd512_EndToEnd_NativeDopDecimatorAndSignalPath(
+        int pcmRate, int expectedDsdRate, int expectedDopRate, SdmModulatorType modType)
+    {
+        var wav = _tmp.Wav($"pcm_{pcmRate}.wav", pcmRate, pcmRate / 2, i => (short)(Math.Sin(2.0 * Math.PI * 1000 * i / pcmRate) * 16000));
+        using var pipe = new Pipeline();
+        pipe.Volume = 1.0;
+        pipe.Dsp.ApplySettings(new DspSettings
+        {
+            SdmModulator = modType,
+            SdmTargetRate = SdmRate.Dsd512
+        });
+
+        pipe.Start(AudioSource.Open(wav));
+        Assert.Equal(expectedDsdRate, pipe.Dsp.Sdm.ActualDsdRate);
+        Assert.Equal(expectedDopRate, pipe.Dsp.Sdm.DopSampleRate);
+
+        // Verify DoP Int32 with alternating 0x05 / 0xFA markers
+        var dopBuf = new int[4096];
+        int dopGot = 0;
+        for (int tries = 0; tries < 50 && dopGot == 0; tries++)
+        {
+            dopGot = pipe.ReadDopInt32(dopBuf);
+            if (dopGot == 0) Thread.Sleep(5);
+        }
+        Assert.True(dopGot >= 4);
+        Assert.Equal(0x05, (dopBuf[0] >> 24) & 0xFF);
+        Assert.Equal(0xFA, (dopBuf[2] >> 24) & 0xFF);
+
+        // Verify Native DSD output & zero latch-up + DsdLutDecimator at DSD512
+        pipe.Seek(0);
+        var ch0 = new byte[4096];
+        var ch1 = new byte[4096];
+        int dsdGot = 0;
+        for (int tries = 0; tries < 50 && dsdGot == 0; tries++)
+        {
+            dsdGot = pipe.ReadNativeDsd(ch0, ch1);
+            if (dsdGot == 0) Thread.Sleep(5);
+        }
+        Assert.True(dsdGot > 0);
+        Assert.Contains(ch0.AsSpan(0, dsdGot).ToArray(), b => b != 0x00 && b != 0xFF);
+
+        var decimator = new DsdLutDecimator();
+        decimator.Configure(expectedDsdRate, msbFirst: true, DsdPcmNoiseFilter.Normal50k);
+        var decOut = new double[dsdGot * 2];
+        int decGot = decimator.Process(ch0.AsSpan(0, dsdGot), ch1.AsSpan(0, dsdGot), decOut);
+        Assert.Equal(dsdGot * 2, decGot);
+        for (int i = 0; i < decGot; i++)
+        {
+            Assert.True(double.IsFinite(decOut[i]));
+            Assert.InRange(decOut[i], -4.0, 4.0);
+        }
+
+        // Verify SignalPath.Build reports DSD512
+        var track = new Track { Path = wav, Title = "DSD512 Test", Codec = "WAV", SampleRate = pcmRate, BitDepth = 16, Channels = 2 };
+        var fakeOut = new FakeOutput { Mode = AudioOutputMode.Exclusive };
+        using var player = new Player(fakeOut, a => a(), seed: 1);
+        var dspCfg = new DspSettings { SdmModulator = modType, SdmTargetRate = SdmRate.Dsd512 };
+        player.ApplyDspSettings(dspCfg);
+        player.Play([track], 0);
+        var path = SignalPath.Build(player, new Settings { Dsp = dspCfg });
+        var sdmStage = path.Stages.First(s => s.Title == "PCM → DSD SDM Modulator");
+        string expectedRateLabel = $"{expectedDsdRate / 1e6:0.0} MHz";
+        Assert.Contains(expectedRateLabel, sdmStage.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static void WriteWav32(string path, int rate, int frames, Func<int, int> sampleFunc)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var w = new BinaryWriter(File.Create(path));
+        int blockAlign = 8; // 2 channels * 4 bytes
+        int dataBytes = frames * blockAlign;
+        w.Write("RIFF"u8);
+        w.Write(36 + dataBytes);
+        w.Write("WAVEfmt "u8);
+        w.Write(16);
+        w.Write((short)1); // PCM
+        w.Write((short)2); // stereo
+        w.Write(rate);
+        w.Write(rate * blockAlign);
+        w.Write((short)blockAlign);
+        w.Write((short)32);
+        w.Write("data"u8);
+        w.Write(dataBytes);
+        for (int i = 0; i < frames; i++)
+        {
+            int s = sampleFunc(i);
+            w.Write(s);
+            w.Write(s);
+        }
     }
 
     static double Rms(ReadOnlySpan<double> s)

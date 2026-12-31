@@ -8,8 +8,8 @@ namespace MusicCenter.Core;
 public sealed class AudioSource : IDisposable
 {
     static readonly FFmpegCodecFactory Factory = new();
-    /// <summary>DSD decodes to 352.8 kHz PCM, beyond what most outputs take.</summary>
-    public const int MaxRate = 192000;
+    /// <summary>Maximum PCM sample rate (768 kHz).</summary>
+    public const int MaxRate = 768000;
 
     readonly string _path; Stream? _stream; ISoundDecoder? _dec;
     readonly DsdStream? _dsd;

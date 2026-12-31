@@ -108,7 +108,7 @@ public sealed class Player : IDisposable
                         if (dsee == null && !isDsdTrack && DspSettings.ResamplerTarget != ResamplerTargetMode.Off && t.SampleRate > 0)
                         {
                             int bits = t.BitDepth > 0 ? t.BitDepth : 24;
-                            int dacMax = _out.Mode == AudioOutputMode.Shared ? AudioSource.MaxRate : _out.NegotiateRate(Device, 384000, bits);
+                            int dacMax = _out.Mode == AudioOutputMode.Shared ? AudioSource.MaxRate : _out.NegotiateRate(Device, 768000, bits);
                             int resolved = PcmResampler.ResolveTargetRate(t.SampleRate, DspSettings.ResamplerTarget, DspSettings.ResamplerFixedRate, dacMax);
                             int best = _out.NegotiateRate(Device, resolved, bits);
                             if (best != t.SampleRate) targetRate = best;

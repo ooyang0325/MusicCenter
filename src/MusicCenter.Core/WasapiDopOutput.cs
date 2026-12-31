@@ -213,7 +213,8 @@ internal sealed class WasapiDopOutput : IDisposable
                     if (freq != expectedBytes && freq != (ulong)rate && blockAlign > 0 && freq % blockAlign == 0)
                     {
                         var clockRate = (int)(freq / blockAlign);
-                        if (clockRate is >= 8000 and <= 768000) ActualRate = clockRate;
+                        int maxClockRate = dop ? 1536000 : 768000;
+                        if (clockRate >= 8000 && clockRate <= maxClockRate) ActualRate = clockRate;
                     }
                 }
             }

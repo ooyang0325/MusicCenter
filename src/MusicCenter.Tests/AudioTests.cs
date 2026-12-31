@@ -11,7 +11,7 @@ public class AudioTests
     [Theory]
     [InlineData("src.wav", 44100, 3)] [InlineData("hr.wav", 96000, 3)] [InlineData("a16.aiff", 44100, 3)] [InlineData("a24.aif", 96000, 3)] [InlineData("sowt.aifc", 44100, 3)]
     [InlineData("t.mp3", 48000, 3)] [InlineData("aac.m4a", 48000, 3)] [InlineData("alac.m4a", 48000, 3)] [InlineData("t.wma", 48000, 3)] [InlineData("hr.flac", 48000, 3)]
-    [InlineData("t.dsf", 176400, 2)] [InlineData("t.dff", 176400, 2)]
+    [InlineData("t.dsf", 352800, 2)] [InlineData("t.dff", 352800, 2)]
     public void Decodes(string file, int rate, double sec)
     {
         using var s = AudioSource.Open(Temp.F(file)); var (n, hz, rms) = Measure(s);
@@ -134,7 +134,7 @@ public class AudioTests
 
     [Theory]
     [InlineData("src.wav", TargetFormat.Flac, 44100)] [InlineData("hr.wav", TargetFormat.Flac, 96000)] [InlineData("src.wav", TargetFormat.Mp3, 44100)] [InlineData("hr.wav", TargetFormat.Mp3, 48000)]
-    [InlineData("alac.m4a", TargetFormat.Wav, 48000)] [InlineData("t.dsf", TargetFormat.Flac, 176400)] [InlineData("t.dsf", TargetFormat.Mp3, 44100)]
+    [InlineData("alac.m4a", TargetFormat.Wav, 48000)] [InlineData("t.dsf", TargetFormat.Flac, 352800)] [InlineData("t.dsf", TargetFormat.Mp3, 44100)]
     public void Converts(string src, TargetFormat f, int rate)
     {
         using var d = new Temp(); var c = new CoverCache(d.Dir); var t = Tags.Read(Temp.F(src), c)!; t.Title = "標題"; t.Artist = "演出者"; t.TrackNo = 7;

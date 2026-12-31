@@ -45,6 +45,8 @@ public sealed class Track
     public int MusicIdState { get; set; }
     /// <summary>12 TONE ANALYSIS: 0 = not analysed, 1 = SMFMF data present, -1 = cannot be analysed (too short, too long, unreadable).</summary>
     public int ToneState { get; set; }
+    public double? LoudnessLufs { get; set; }
+    public double? TruePeakDbfs { get; set; }
 
     [JsonIgnore] public bool IsHiRes => SampleRate > 48000 || BitDepth > 16;
     [JsonIgnore] public string DisplayTitle => Title.Length > 0 ? Title : System.IO.Path.GetFileNameWithoutExtension(Path);
@@ -137,6 +139,7 @@ public sealed class Settings
     public int DseeOutputRate { get; set; } = 96000;
     public string DseeWeightsDir { get; set; } = "";
     public bool NormalizerEnabled { get; set; }
+    public DspSettings Dsp { get; set; } = new();
     public double CrossfadeSeconds { get; set; }
     /// <summary>"all" (continue to next album/playlist) or "selected" (stop at end of current list).</summary>
     public string PlaybackRange { get; set; } = "selected";

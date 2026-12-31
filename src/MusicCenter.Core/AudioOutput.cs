@@ -107,6 +107,11 @@ public sealed class DeviceOutput : IAudioOutput
     {
         bool wantNativeDsd = source.Current?.IsNativeDsd == true;
         bool wantDop = source.Current?.IsDop == true;
+        if (!wantNativeDsd && !wantDop && source.Dsp.SdmEnabled)
+        {
+            if (_mode == AudioOutputMode.Asio && DsdMode is DsdMode.Auto or DsdMode.Native) wantNativeDsd = true;
+            else if (_mode is AudioOutputMode.Exclusive or AudioOutputMode.Asio) wantDop = true;
+        }
         int wantBits = source.Current is { DseeActive: true } ? 24 : (source.Current?.BitDepth is > 0 and var b ? b : 24);
         if ((_dev != null || _asio != null || _alsaDsd != null || _wasapiDop != null || _coreAudioDop != null) && _name == device && _rate == rate && _bitDepth == wantBits && _nativeDsd == wantNativeDsd && _dop == wantDop) return;
         Close();

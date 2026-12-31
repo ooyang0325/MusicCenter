@@ -30,6 +30,15 @@ public sealed class Player : IDisposable
     public AudioOutputMode OutputMode => _out.Mode;
     public DsdMode DsdMode => _out.DsdMode;
     public OutputTelemetry? OutputTelemetry => _out.Telemetry;
+    public DspSettings DspSettings { get; private set; } = new();
+
+    public void ApplyDspSettings(DspSettings cfg)
+    {
+        ArgumentNullException.ThrowIfNull(cfg);
+        DspSettings = cfg;
+        Pipe.Dsp.ApplySettings(cfg);
+        Pipe.Normalizer.Enabled = cfg.LoudnessMode == LoudnessMode.DynamicRms;
+    }
     public string? ActiveDsdKind => Pipe.Current switch { { IsNativeDsd: true } => "DSD Native", { IsDop: true } => "DoP", _ => null };
     public bool DseeActive => Pipe.Current?.DseeActive == true;
     public Func<Track, DseeUltimatePipeline?>? DseeFactory { get; set; }
@@ -93,20 +102,50 @@ public sealed class Player : IDisposable
                 {
                     var dsee = tr == DsdTransport.Pcm ? DseeFactory?.Invoke(t) : null;
                     int? targetRate = null;
+                    bool isDsdTrack = t.Codec.StartsWith("DSD", StringComparison.OrdinalIgnoreCase);
                     if (tr == DsdTransport.Pcm)
                     {
-                        var desired = dsee != null ? dsee.OutputRate : (t.Codec.StartsWith("DSD", StringComparison.OrdinalIgnoreCase) ? 176400 : (t.SampleRate > 0 ? Math.Min(t.SampleRate, AudioSource.MaxRate) : 0));
-                        if (desired > 0)
+                        if (dsee == null && !isDsdTrack && DspSettings.ResamplerTarget != ResamplerTargetMode.Off && t.SampleRate > 0)
                         {
-                            var best = _out.NegotiateRate(Device, desired, dsee != null ? 24 : (t.BitDepth > 0 ? t.BitDepth : 24));
-                            if (dsee != null && best != dsee.OutputRate)
-                                dsee = best is 48000 or 96000 or 192000 ? CreateDseeAtRate(t, best) : null;
-                            if (dsee == null && best != desired) targetRate = best;
+                            int bits = t.BitDepth > 0 ? t.BitDepth : 24;
+                            int dacMax = _out.Mode == AudioOutputMode.Shared ? AudioSource.MaxRate : _out.NegotiateRate(Device, 384000, bits);
+                            int resolved = PcmResampler.ResolveTargetRate(t.SampleRate, DspSettings.ResamplerTarget, DspSettings.ResamplerFixedRate, dacMax);
+                            int best = _out.NegotiateRate(Device, resolved, bits);
+                            if (best != t.SampleRate) targetRate = best;
+                        }
+                        else
+                        {
+                            var desired = dsee != null ? dsee.OutputRate : (isDsdTrack ? 176400 : (t.SampleRate > 0 ? Math.Min(t.SampleRate, AudioSource.MaxRate) : 0));
+                            if (desired > 0)
+                            {
+                                var best = _out.NegotiateRate(Device, desired, dsee != null ? 24 : (t.BitDepth > 0 ? t.BitDepth : 24));
+                                if (dsee != null && best != dsee.OutputRate)
+                                    dsee = best is 48000 or 96000 or 192000 ? CreateDseeAtRate(t, best) : null;
+                                if (dsee == null && best != desired) targetRate = best;
+                            }
                         }
                     }
-                    src = AudioSource.Open(t.Path, new Token(t, _session), AudioSource.MaxRate, dsee, tr, t.BitDepth, targetRate);
+
+                    if ((DspSettings.LoudnessMode == LoudnessMode.EbuR128Track || DspSettings.LoudnessMode == LoudnessMode.EbuR128Album) && t.LoudnessLufs.HasValue)
+                    {
+                        double tpLinear = t.TruePeakDbfs.HasValue ? Math.Pow(10.0, t.TruePeakDbfs.Value / 20.0) : 0.0;
+                        Pipe.Dsp.ReplayGainLinear = EbuR128Analyzer.ComputeReplayGainLinear(t.LoudnessLufs.Value, tpLinear, DspSettings.TargetLufs, DspSettings.PreventLoudnessClipping);
+                    }
+                    else
+                    {
+                        Pipe.Dsp.ReplayGainLinear = 1.0;
+                    }
+
+                    src = AudioSource.Open(t.Path, new Token(t, _session), AudioSource.MaxRate, dsee, tr, t.BitDepth, targetRate, DspSettings.ResamplerFilter);
                     Pipe.Start(src, at); src = null;
-                    _out.Open(Device, Pipe.Current!.Rate, Pipe);
+                    int outRate = Pipe.Current!.Rate;
+                    if (tr == DsdTransport.Pcm && !isDsdTrack && DspSettings.SdmModulator != SdmModulatorType.Off && _out.Mode is AudioOutputMode.Exclusive or AudioOutputMode.Asio)
+                    {
+                        outRate = (_out.Mode == AudioOutputMode.Asio && _out.DsdMode is DsdMode.Auto or DsdMode.Native)
+                            ? Pipe.Dsp.Sdm.ActualDsdRate
+                            : Pipe.Dsp.Sdm.DopSampleRate;
+                    }
+                    _out.Open(Device, outRate, Pipe);
                     _out.Start();
                     Loaded = Playing = true; _resumeAt = 0;
                     Changed?.Invoke();

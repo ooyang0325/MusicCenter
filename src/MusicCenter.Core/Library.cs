@@ -346,4 +346,31 @@ public sealed class Library
     // ---- adding records from another library ----
     internal void Adopt(Track t) { if (_byPath.TryAdd(AppPaths.Normalize(t.Path), t)) { _data.Tracks.Add(t); _byId[t.Id] = t; } }
     internal void Adopt(Playlist p) => _data.Playlists.Add(p);
+
+    // ---- loudness analysis ----
+    public void AnalyzeLoudness(IReadOnlyList<Track> tracks, Action<int, int>? progress = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        int total = tracks.Count;
+        int done = 0;
+        bool updated = false;
+
+        foreach (var t in tracks)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!t.LoudnessLufs.HasValue && EbuR128Analyzer.AnalyzeFile(t.Path) is { } res)
+            {
+                t.LoudnessLufs = res.IntegratedLufs;
+                t.TruePeakDbfs = res.TruePeakDbfs;
+                updated = true;
+            }
+            progress?.Invoke(++done, total);
+        }
+
+        if (updated)
+        {
+            Dirty = true;
+            Save();
+        }
+    }
 }

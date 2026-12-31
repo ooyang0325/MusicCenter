@@ -81,7 +81,9 @@ public static class SignalPath
             stages.Add(new SignalStage(SignalStageKind.Decoder, "Decoder", bitLabel, isLosslessSrc ? SignalQuality.Lossless : srcQuality));
         }
 
-        // 3. DSEE Ultimate or Best-Exclusive-Rate Resampler
+        // 3. DSEE Ultimate or Resampler
+        var dsp = player.Pipe.Dsp;
+        var dspCfg = dsp.CurrentSettings;
         if (player.DseeActive && src != null)
         {
             stages.Add(new SignalStage(SignalStageKind.Dsp, "DSEE Ultimate", $"{FmtRate(src.NativeRate)} → {FmtRate(src.Rate)} · 24-bit AI Restoration", SignalQuality.Enhanced));
@@ -89,18 +91,97 @@ public static class SignalPath
         }
         else if (!isDirectDsd && !isDsd && src != null && src.NativeRate > 0 && src.Rate != src.NativeRate)
         {
-            stages.Add(new SignalStage(SignalStageKind.Dsp, "Resampler", $"{FmtRate(src.NativeRate)} → {FmtRate(src.Rate)} · Best Exclusive Rate", SignalQuality.Enhanced));
+            stages.Add(new SignalStage(SignalStageKind.Dsp, "Resampler", $"{FmtRate(src.NativeRate)} → {FmtRate(src.Rate)} · {src.ActiveResamplerFilter}", SignalQuality.Enhanced));
             overall = Combine(overall, SignalQuality.Enhanced);
         }
 
-        // 4. Dynamic Normalizer (bypassed in Native DSD / DoP)
+        // 4. 64-bit DSP Chain (bypassed in Native DSD / DoP)
+        if (!isDirectDsd)
+        {
+            if (dspCfg.CleanupFilter != CleanupFilterMode.Off && !(isDsd && dspCfg.CleanupSkipDsd))
+            {
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "Cleanup Filter", $"{dspCfg.CleanupFilter}", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.RiaaEnabled)
+            {
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "RIAA Phono EQ", dspCfg.RiaaSubsonic20Hz ? "Standard RIAA + 20 Hz Subsonic" : "Standard RIAA", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.LoudnessMode is LoudnessMode.EbuR128Track or LoudnessMode.EbuR128Album && (Math.Abs(dsp.ReplayGainLinear - 1.0) > 1e-6 || t.LoudnessLufs.HasValue))
+            {
+                var gainDb = 20.0 * Math.Log10(Math.Max(dsp.ReplayGainLinear, 1e-6));
+                var detail = t.LoudnessLufs is { } lufs
+                    ? $"{lufs:0.0} LUFS → {dspCfg.TargetLufs:0.0} LUFS ({gainDb:+0.0;-0.0;0.0} dB)"
+                    : $"Target {dspCfg.TargetLufs:0.0} LUFS ({gainDb:+0.0;-0.0;0.0} dB)";
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "EBU R128 Volume Leveling", detail, SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.HeadroomEnabled)
+            {
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "Headroom Management", $"{dspCfg.HeadroomDb:0.0} dB", SignalQuality.Enhanced, dsp.Clipping.ClippedRecently ? "CLIPPING" : null));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.PeqEnabled)
+            {
+                int activeBands = dspCfg.PeqBands.Count(b => b.Enabled);
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "Parametric EQ", $"{activeBands} active bands · Preamp {dspCfg.PeqPreampDb:+0.0;-0.0;0.0} dB", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.ConvolutionEnabled && dsp.Convolution.IrTaps > 0)
+            {
+                var irName = string.IsNullOrEmpty(dsp.Convolution.IrPath) ? "Impulse" : Path.GetFileName(dsp.Convolution.IrPath);
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "FIR Convolution", $"{irName} · {dsp.Convolution.IrTaps} taps", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.CrossfeedPreset != CrossfeedPreset.Off)
+            {
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "BS2B Crossfeed", $"Preset: {dspCfg.CrossfeedPreset} ({dsp.Crossfeed.CutoffHz} Hz / {dsp.Crossfeed.FeedDb:0.0} dB)", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.AdaptiveLoudnessEnabled)
+            {
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "ISO 226 Adaptive Loudness", $"Bass {dspCfg.AdaptiveBassSteepness:0.0}x · Treble {dspCfg.AdaptiveTrebleSteepness:0.0}x", SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.SpeakerSetupEnabled)
+            {
+                var spParts = new List<string>();
+                if (dsp.SpeakerSetup.LeftDelaySamples > 0 || dsp.SpeakerSetup.RightDelaySamples > 0)
+                    spParts.Add($"Delay L:{dsp.SpeakerSetup.LeftDelaySamples} / R:{dsp.SpeakerSetup.RightDelaySamples} smp");
+                if (dspCfg.InvertLeft || dspCfg.InvertRight)
+                    spParts.Add($"Invert {(dspCfg.InvertLeft && dspCfg.InvertRight ? "L+R" : dspCfg.InvertLeft ? "L" : "R")}");
+                if (Math.Abs(dspCfg.LeftGainDb) > 0.01 || Math.Abs(dspCfg.RightGainDb) > 0.01)
+                    spParts.Add($"Gain L:{dspCfg.LeftGainDb:+0.0;-0.0;0.0} / R:{dspCfg.RightGainDb:+0.0;-0.0;0.0} dB");
+                if (spParts.Count == 0) spParts.Add("Matrix routing");
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "Speaker Setup", string.Join(" · ", spParts), SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+
+            if (dspCfg.LimiterEnabled)
+            {
+                var limDetail = $"Threshold {dspCfg.LimiterThresholdDb:0.0} dB" + (dsp.Limiter.LimitingActive ? " · Active" : "");
+                stages.Add(new SignalStage(SignalStageKind.Dsp, "Smooth Ramp Limiter", limDetail, SignalQuality.Enhanced));
+                overall = Combine(overall, SignalQuality.Enhanced);
+            }
+        }
+
+        // 5. Dynamic Normalizer (bypassed in Native DSD / DoP)
         if (!isDirectDsd && player.Pipe.Normalizer.Enabled)
         {
             stages.Add(new SignalStage(SignalStageKind.Dsp, "Dynamic Normalizer", "Real-time loudness leveling", SignalQuality.Enhanced));
             overall = Combine(overall, SignalQuality.Enhanced);
         }
 
-        // 5. Equalizer (bypassed in Native DSD / DoP)
+        // 6. Equalizer (bypassed in Native DSD / DoP)
         if (!isDirectDsd)
         {
             var eqOn = !string.IsNullOrEmpty(t.EqPreset)
@@ -114,11 +195,23 @@ public static class SignalPath
             }
         }
 
-        // 6. Digital Volume (when attenuated below 100%, bypassed in Native DSD / DoP)
+        // 7. Digital Volume (when attenuated below 100%, bypassed in Native DSD / DoP)
         if (!isDirectDsd && player.Pipe.Volume < 0.999)
         {
             var db = player.Pipe.Volume <= 0.0001 ? "-∞ dB (Muted)" : $"{20.0 * Math.Log10(player.Pipe.Volume):0.0} dB";
-            stages.Add(new SignalStage(SignalStageKind.Dsp, "Digital Volume", $"32-bit float attenuation ({db})", SignalQuality.Enhanced));
+            stages.Add(new SignalStage(SignalStageKind.Dsp, "Digital Volume", $"64-bit float attenuation ({db})", SignalQuality.Enhanced));
+            overall = Combine(overall, SignalQuality.Enhanced);
+        }
+
+        if (!isDirectDsd && (dspCfg.Dither != DitherType.None || dspCfg.NoiseShaper != NoiseShaperType.None))
+        {
+            stages.Add(new SignalStage(SignalStageKind.Dsp, "Dither / Noise Shaping", $"{dspCfg.Dither} Dither · {dspCfg.NoiseShaper} Shaper", SignalQuality.Enhanced));
+            overall = Combine(overall, SignalQuality.Enhanced);
+        }
+
+        if (!isDirectDsd && dsp.SdmEnabled)
+        {
+            stages.Add(new SignalStage(SignalStageKind.Dsp, "PCM → DSD SDM Modulator", $"{dspCfg.SdmModulator} · 1-bit {FmtRate(dsp.Sdm.ActualDsdRate)}", SignalQuality.Enhanced));
             overall = Combine(overall, SignalQuality.Enhanced);
         }
 
@@ -153,7 +246,7 @@ public static class SignalPath
         });
         var fmtStr = tel is { Format.Length: > 0 } ? tel.Format : (src?.IsNativeDsd == true ? "1-bit DSD" : src?.IsDop == true ? "24-bit DoP" : "32-bit float");
         var outDetail = $"{devName} · {fmtStr} / {FmtRate(outRate)}" + (exclusive ? " (Direct)" : "");
-        stages.Add(new SignalStage(SignalStageKind.Output, driver, outDetail, exclusive ? SignalQuality.Lossless : SignalQuality.HighQuality));
+        stages.Add(new SignalStage(SignalStageKind.Output, driver, outDetail, exclusive ? SignalQuality.Lossless : SignalQuality.HighQuality, dsp.Clipping.ClippedRecently ? "CLIPPING" : null));
 
         var summary = overall switch
         {

@@ -26,6 +26,16 @@ public sealed class Pipeline : IDisposable
     AudioSource? _fadeNext;
     readonly Queue<Block> _qFade = new();
 
+    float[] _readFloatBuf = [];
+    double[] _readDoubleBuf = [];
+    readonly double[] _sdmPcmBuf = new double[512];
+    readonly int[] _sdmDopBuf = new int[65536];
+    int _sdmDopPos, _sdmDopLen;
+    readonly byte[] _sdmDsdL = new byte[65536];
+    readonly byte[] _sdmDsdR = new byte[65536];
+    int _sdmDsdPos, _sdmDsdLen;
+
+    public DspEngine Dsp { get; } = new();
     public Equalizer Eq { get; } = new();
     public Normalizer Normalizer { get; } = new();
     public double CrossfadeSeconds { get => _crossfadeSec; set => _crossfadeSec = Math.Clamp(value, 0, 12); }
@@ -48,6 +58,8 @@ public sealed class Pipeline : IDisposable
         {
             Flush(); DropOthers(null);
             _live.Add(src); _heard = src; _needNext = false; _acked = true; _heardFrame = 0; _decFrame = 0; _dsdEnded = false;
+            _sdmDopPos = _sdmDopLen = 0; _sdmDsdPos = _sdmDsdLen = 0;
+            Dsp.Configure(src.Rate, src.IsDop || src.IsNativeDsd);
             if (src.IsNativeDsd)
             {
                 _dec = null; _seek = null;
@@ -66,7 +78,7 @@ public sealed class Pipeline : IDisposable
         _work.Release();
     }
 
-    public void Stop() { lock (_gate) { Flush(); DropOthers(null); _dec = _heard = null; _needNext = false; _seek = null; _dsdEnded = false; } }
+    public void Stop() { lock (_gate) { Flush(); DropOthers(null); _dec = _heard = null; _needNext = false; _seek = null; _dsdEnded = false; _sdmDopPos = _sdmDopLen = 0; _sdmDsdPos = _sdmDsdLen = 0; } }
 
     public void Seek(double seconds)
     {
@@ -87,6 +99,7 @@ public sealed class Pipeline : IDisposable
             if (_heard == null) return;
             Flush(); DropOthers(_heard);
             _dec = _heard; _needNext = false; _seek = seconds;
+            _sdmDopPos = _sdmDopLen = 0; _sdmDsdPos = _sdmDsdLen = 0;
         }
         _work.Release();
     }
@@ -97,7 +110,32 @@ public sealed class Pipeline : IDisposable
         {
             AudioSource? src;
             lock (_gate) src = _heard;
-            if (src == null || !src.IsNativeDsd) return 0;
+            if (src == null) return 0;
+            if (!src.IsNativeDsd)
+            {
+                if (src.IsDop || !Dsp.SdmEnabled) return 0;
+                int want = Math.Min(ch0.Length, ch1.Length);
+                if (want <= 0) return 0;
+                int written = 0;
+                while (written < want)
+                {
+                    if (_sdmDsdPos < _sdmDsdLen)
+                    {
+                        int avail = Math.Min(want - written, _sdmDsdLen - _sdmDsdPos);
+                        _sdmDsdL.AsSpan(_sdmDsdPos, avail).CopyTo(ch0.Slice(written, avail));
+                        _sdmDsdR.AsSpan(_sdmDsdPos, avail).CopyTo(ch1.Slice(written, avail));
+                        _sdmDsdPos += avail;
+                        written += avail;
+                        continue;
+                    }
+                    int pcmGot = ReadDouble(_sdmPcmBuf);
+                    if (pcmGot <= 0) break;
+                    _sdmDsdPos = 0;
+                    _sdmDsdLen = Dsp.Sdm.ProcessToNativeDsd(_sdmPcmBuf.AsSpan(0, pcmGot), _sdmDsdL, _sdmDsdR, Dsp.Clipping);
+                    if (_sdmDsdLen <= 0) break;
+                }
+                return written;
+            }
             int got = src.ReadNativeDsd(ch0, ch1);
             lock (_gate)
             {
@@ -135,7 +173,32 @@ public sealed class Pipeline : IDisposable
         {
             AudioSource? src;
             lock (_gate) src = _heard;
-            if (src == null || !src.IsDop) return 0;
+            if (src == null) return 0;
+            if (!src.IsDop)
+            {
+                if (src.IsNativeDsd || !Dsp.SdmEnabled) return 0;
+                int want = outInterleaved.Length & ~1;
+                if (want <= 0) return 0;
+                int written = 0;
+                while (written < want)
+                {
+                    if (_sdmDopPos < _sdmDopLen)
+                    {
+                        int avail = Math.Min(want - written, _sdmDopLen - _sdmDopPos) & ~1;
+                        if (avail <= 0) break;
+                        _sdmDopBuf.AsSpan(_sdmDopPos, avail).CopyTo(outInterleaved.Slice(written, avail));
+                        _sdmDopPos += avail;
+                        written += avail;
+                        continue;
+                    }
+                    int pcmGot = ReadDouble(_sdmPcmBuf);
+                    if (pcmGot <= 0) break;
+                    _sdmDopPos = 0;
+                    _sdmDopLen = Dsp.Sdm.ProcessToDopInt32(_sdmPcmBuf.AsSpan(0, pcmGot), _sdmDopBuf, Dsp.Clipping);
+                    if (_sdmDopLen <= 0) break;
+                }
+                return written;
+            }
             int got = src.ReadDopInt32(outInterleaved);
             lock (_gate)
             {
@@ -262,10 +325,9 @@ public sealed class Pipeline : IDisposable
         foreach (var d in _dead) d.Dispose();
     }
 
-    /// <summary>Audio callback. Fills with silence when data is late; returns the floats that were real audio.</summary>
-    public int Read(Span<float> output)
+    int ReadRawPcmFloat(Span<float> output, out bool isDop)
     {
-        var filled = 0; var wake = false; bool isDop = false;
+        var filled = 0; var wake = false; isDop = false;
         lock (_gate)
         {
             isDop = _heard?.IsDop == true;
@@ -308,6 +370,41 @@ public sealed class Pipeline : IDisposable
         var got = output[..filled];
         Eq.Process(got);
         Normalizer.Process(got);
+        return filled;
+    }
+
+    /// <summary>Audio callback in 64-bit double. Fills with silence when data is late; returns the samples that were real audio.</summary>
+    public int ReadDouble(Span<double> output)
+    {
+        if (_readFloatBuf.Length < output.Length) _readFloatBuf = new float[output.Length];
+        var fSpan = _readFloatBuf.AsSpan(0, output.Length);
+        int filled = ReadRawPcmFloat(fSpan, out bool isDop);
+        for (int i = 0; i < filled; i++) output[i] = fSpan[i];
+        output[filled..].Clear();
+        if (isDop || filled == 0) return filled;
+        Dsp.ProcessDouble(output[..filled], _target, applyDitherInPlace: false);
+        _gain = _target;
+        return filled;
+    }
+
+    /// <summary>Audio callback. Fills with silence when data is late; returns the floats that were real audio.</summary>
+    public int Read(Span<float> output)
+    {
+        int filled = ReadRawPcmFloat(output, out bool isDop);
+        if (isDop) return filled;
+        if (Dsp.HasActivePcmDsp && filled > 0)
+        {
+            if (_readDoubleBuf.Length < filled) _readDoubleBuf = new double[filled];
+            var dSpan = _readDoubleBuf.AsSpan(0, filled);
+            for (int i = 0; i < filled; i++) dSpan[i] = output[i];
+            var cfg = Dsp.CurrentSettings;
+            bool dither = cfg.Dither != DitherType.None || cfg.NoiseShaper != NoiseShaperType.None;
+            Dsp.ProcessDouble(dSpan, _target, applyDitherInPlace: dither, targetBits: 24);
+            _gain = _target;
+            for (int i = 0; i < filled; i++) output[i] = (float)dSpan[i];
+            return filled;
+        }
+        var got = output[..filled];
         // Ramp volume over the buffer so changes do not click.
         if (got.Length > 0)
         {

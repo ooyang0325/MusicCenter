@@ -22,18 +22,24 @@ public sealed class AudioSource : IDisposable
     int _dseePos, _dseeLen, _dseeRingFrames;
     bool _dseeEof, _dseeHasTail;
     SincResampler? _sinc;
+    PcmResampler? _pcmResampler;
+    float[] _prInFloat = [];
+    double[] _prInDouble = [], _prOut = [];
+    int _prPos, _prLen;
+    bool _prEof;
     readonly float[] _raw; float[] _st = [];
     public int Rate { get; }
     public int NativeRate { get; }
     public int BitDepth { get; }
     public double Duration { get; }
     public bool DseeActive => _dsee != null;
+    public ResamplerFilter ActiveResamplerFilter { get; private set; } = ResamplerFilter.Sinc;
     public bool IsDop { get; }
     public bool IsNativeDsd { get; }
     public bool DopIsS24 { get; set; }
     public object? Tag { get; init; }
 
-    AudioSource(string path, int maxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0, int? targetRate = null)
+    AudioSource(string path, int maxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0, int? targetRate = null, ResamplerFilter resamplerFilter = ResamplerFilter.Sinc)
     {
         _path = path;
         if (dsdTransport != DsdTransport.Pcm && DsdStream.TryOpen(path) is { } dsd)
@@ -76,14 +82,38 @@ public sealed class AudioSource : IDisposable
         {
             if (targetRate is { } tr && tr > 0 && tr != NativeRate)
             {
-                if (NativeRate > tr && NativeRate % tr == 0) { _down = new Decimator(NativeRate / tr); Rate = tr; }
+                if (resamplerFilter != ResamplerFilter.Sinc)
+                {
+                    _pcmResampler = new PcmResampler(NativeRate, tr, resamplerFilter);
+                    Rate = tr;
+                    ActiveResamplerFilter = resamplerFilter;
+                    _prInFloat = new float[4096];
+                    _prInDouble = new double[4096];
+                    _prOut = new double[_pcmResampler.EstimateOutputSamples(4096)];
+                }
+                else if (NativeRate > tr && NativeRate % tr == 0) { _down = new Decimator(NativeRate / tr); Rate = tr; }
                 else { _sinc = new SincResampler(NativeRate, tr); Rate = tr; }
             }
             else
             {
                 // The codec cannot resample. Halving (thirding, ...) is all that is needed to get under the limit.
                 var f = 1; while (NativeRate / f > maxRate || NativeRate % f != 0) f++;
-                Rate = NativeRate / f; if (f > 1) _down = new Decimator(f);
+                Rate = NativeRate / f;
+                if (f > 1)
+                {
+                    if (resamplerFilter != ResamplerFilter.Sinc)
+                    {
+                        _pcmResampler = new PcmResampler(NativeRate, Rate, resamplerFilter);
+                        ActiveResamplerFilter = resamplerFilter;
+                        _prInFloat = new float[4096];
+                        _prInDouble = new double[4096];
+                        _prOut = new double[_pcmResampler.EstimateOutputSamples(4096)];
+                    }
+                    else
+                    {
+                        _down = new Decimator(f);
+                    }
+                }
             }
             BitDepth = bitDepth > 0 ? bitDepth : 24;
         }
@@ -103,7 +133,7 @@ public sealed class AudioSource : IDisposable
         catch { s.Dispose(); throw; }
     }
 
-    public static AudioSource Open(string path, object? tag = null, int maxRate = MaxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0, int? targetRate = null) => new(path, maxRate, dsee, dsdTransport, bitDepth, targetRate) { Tag = tag };
+    public static AudioSource Open(string path, object? tag = null, int maxRate = MaxRate, DseeUltimatePipeline? dsee = null, DsdTransport dsdTransport = DsdTransport.Pcm, int bitDepth = 0, int? targetRate = null, ResamplerFilter resamplerFilter = ResamplerFilter.Sinc) => new(path, maxRate, dsee, dsdTransport, bitDepth, targetRate, resamplerFilter) { Tag = tag };
 
     public int ReadNativeDsd(Span<byte> ch0, Span<byte> ch1) => _dsd?.ReadMsbBytes(ch0, ch1) ?? 0;
 
@@ -143,6 +173,7 @@ public sealed class AudioSource : IDisposable
             return bytes < 2 ? 0 : DsdStream.PackDopFloat(_dsdCh0.AsSpan(0, bytes & ~1), _dsdCh1.AsSpan(0, bytes & ~1), buffer, ref _dopMarker, DopIsS24);
         }
         if (_dsee != null) return ReadDsee(buffer);
+        if (_pcmResampler != null) return ReadPcmResampler(buffer);
         if (_sinc != null) return _sinc.Read(buffer, ReadStereo) * 2;
         if (_down == null) return ReadStereo(buffer);
         if (_st.Length == 0) _st = new float[8192];
@@ -151,6 +182,25 @@ public sealed class AudioSource : IDisposable
             var n = _down.Pull(buffer); if (n > 0) return n;
             var g = ReadStereo(_st); if (g > 0) _down.Push(_st.AsSpan(0, g)); else if (!_down.Finish()) return 0;
         }
+    }
+
+    int ReadPcmResampler(Span<float> buffer)
+    {
+        while (_prPos >= _prLen)
+        {
+            if (_prEof) return 0;
+            int got = ReadStereo(_prInFloat);
+            if (got <= 0) { _prEof = true; return 0; }
+            for (int i = 0; i < got; i++) _prInDouble[i] = _prInFloat[i];
+            int need = _pcmResampler!.EstimateOutputSamples(got);
+            if (_prOut.Length < need) _prOut = new double[need];
+            _prLen = _pcmResampler.Process(_prInDouble.AsSpan(0, got), _prOut);
+            _prPos = 0;
+        }
+        int n = Math.Min(buffer.Length & ~1, _prLen - _prPos);
+        for (int i = 0; i < n; i++) buffer[i] = (float)_prOut[_prPos + i];
+        _prPos += n;
+        return n;
     }
 
     int Fill48kFrames(Span<float> dstInterleaved)
@@ -250,6 +300,7 @@ public sealed class AudioSource : IDisposable
         seconds = Math.Max(0, seconds);
         if (_dsd != null) { _dsd.Seek(seconds); _dopMarker = 0x05; return; }
         _dseePos = _dseeLen = 0; _dseeEof = false; _dseeHasTail = false; _sinc?.Reset();
+        _pcmResampler?.Reset(); _prPos = _prLen = 0; _prEof = false;
         if (_dsee != null) { Array.Clear(_dseeRing); _dseeRingFrames = DseeCtx; }
         if (seconds < 3)
         {

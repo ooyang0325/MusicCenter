@@ -474,7 +474,8 @@ internal sealed class WasapiDopOutput : IDisposable
     unsafe void Run()
     {
         var dop = _isDop ? new int[_bufFrames * 2] : [];
-        var pcm = _isDop ? [] : new float[_bufFrames * 2];
+        var pcmDouble = _isDop ? [] : new double[_bufFrames * 2];
+        var pcmInt24 = _isDop ? [] : new int[_bufFrames * 2];
         while (!_stop && _running && _source is { } src)
         {
             if (WaitForSingleObject(_event, 200) != 0) continue;
@@ -503,45 +504,31 @@ internal sealed class WasapiDopOutput : IDisposable
             }
             else
             {
-                int got = src.Read(pcm.AsSpan(0, need));
-                for (var i = got; i < need; i++) pcm[i] = 0f;
+                int got = src.ReadDouble(pcmDouble.AsSpan(0, need));
+                if (got < need) pcmDouble.AsSpan(got, need - got).Clear();
                 if (_bitsPerSample == 16)
                 {
-                    var p = (short*)data;
-                    for (var i = 0; i < need; i++)
-                    {
-                        float s = Math.Clamp(pcm[i], -1f, 1f);
-                        p[i] = (short)Math.Clamp((int)MathF.Round(s * 32767f), short.MinValue, short.MaxValue);
-                    }
+                    src.Dsp.Dither.QuantizeToInt16(pcmDouble.AsSpan(0, need), new Span<short>((short*)data, need), src.Dsp.Clipping);
                 }
                 else if (_bitsPerSample == 24)
                 {
+                    src.Dsp.Dither.QuantizeToInt24(pcmDouble.AsSpan(0, need), pcmInt24.AsSpan(0, need), src.Dsp.Clipping);
                     var p = (byte*)data;
                     for (var i = 0; i < need; i++)
                     {
-                        float s = Math.Clamp(pcm[i], -1f, 1f);
-                        int v = Math.Clamp((int)MathF.Round(s * 8388607f), -8388608, 8388607);
+                        int v = pcmInt24[i];
                         p[3 * i] = (byte)v; p[3 * i + 1] = (byte)(v >> 8); p[3 * i + 2] = (byte)(v >> 16);
                     }
                 }
                 else if (_validBits == 24)
                 {
-                    var p = (int*)data;
-                    for (var i = 0; i < need; i++)
-                    {
-                        float s = Math.Clamp(pcm[i], -1f, 1f);
-                        int v = Math.Clamp((int)MathF.Round(s * 8388607f), -8388608, 8388607);
-                        p[i] = v << 8;
-                    }
+                    var dst = new Span<int>((int*)data, need);
+                    src.Dsp.Dither.QuantizeToInt24(pcmDouble.AsSpan(0, need), dst, src.Dsp.Clipping);
+                    for (var i = 0; i < need; i++) dst[i] <<= 8;
                 }
                 else
                 {
-                    var p = (int*)data;
-                    for (var i = 0; i < need; i++)
-                    {
-                        double s = Math.Clamp(pcm[i], -1f, 1f);
-                        p[i] = (int)Math.Clamp(Math.Round(s * 2147483647.0), int.MinValue, int.MaxValue);
-                    }
+                    src.Dsp.Dither.QuantizeToInt32(pcmDouble.AsSpan(0, need), new Span<int>((int*)data, need), src.Dsp.Clipping);
                 }
             }
             V<DReleaseBuffer>(_render, 4)(_render, _bufFrames, 0);
